@@ -1,18 +1,46 @@
 "use strict";
-const CACHE="chou-weight-shell-1.0.0";
-const ASSETS=["./","./index.html","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png","./version.json"];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("chou-weight-shell-")&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener("message",event=>{if(event.data?.type==="SKIP_WAITING")self.skipWaiting();});
+const version="1.1.0";
+const scope=new URL(self.registration.scope);
+const prefix="chou-weight-v2-"+scope.pathname+"-";
+const cacheName=prefix+version;
+const shell=new URL("index.html",scope);
+const documentPaths=new Set([scope.pathname,shell.pathname,new URL("チョウの体重管理.html",scope).pathname]);
+const assets=["manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","version.json"];
+const assetUrls=new Set(assets.map(name=>new URL(name,scope).href));
+
+async function fetchShell(){
+  const url=new URL(shell);
+  url.searchParams.set("chou-version",version);
+  const res=await fetch(url,{cache:"no-store"});
+  const marker='<meta name="chou-version" content="'+version+'">';
+  if(!res.ok||!(await res.clone().text()).includes(marker))throw Error("Waiting for matching app files");
+  return res;
+}
+self.addEventListener("install",event=>event.waitUntil((async()=>{
+  const res=await fetchShell();
+  const cache=await caches.open(cacheName);
+  await cache.addAll([...assetUrls].map(url=>new Request(url,{cache:"reload"})));
+  await cache.put(shell,res);
+})()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(key=>key.startsWith(prefix)&&key!==cacheName).map(key=>caches.delete(key)));
+  await self.clients.claim();
+})()));
+self.addEventListener("message",event=>{
+  if(event.data?.type==="SKIP_WAITING")event.waitUntil(self.skipWaiting());
+});
+async function cachedDocument(){
+  const cache=await caches.open(cacheName);
+  const stored=await cache.match(shell);
+  if(stored)return stored;
+  const res=await fetchShell();
+  await cache.put(shell,res.clone());
+  return res;
+}
 self.addEventListener("fetch",event=>{
- const req=event.request,url=new URL(req.url),scope=new URL(self.registration.scope);
- if(req.method!=="GET"||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
- if(req.mode==="navigate"){
-  event.respondWith(fetch(req).then(res=>{if(res.ok){const copy=res.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(new URL("./index.html",scope).href,copy)));}return res;}).catch(()=>caches.match(new URL("./index.html",scope).href)));return;
- }
- if(url.pathname.endsWith("/version.json")){
-  event.respondWith(fetch(req,{cache:"no-store"}).catch(()=>caches.match(req)));return;
- }
- const allowed=new Set(ASSETS.map(path=>new URL(path,scope).href));
- if(allowed.has(url.href))event.respondWith(caches.match(req).then(cached=>cached||fetch(req).then(res=>{if(res.ok){const copy=res.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(req,copy)));}return res;})));
+  const req=event.request,url=new URL(req.url);
+  if(req.method!=="GET"||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
+  if(documentPaths.has(url.pathname))event.respondWith(cachedDocument());
+  else if(assetUrls.has(url.href))event.respondWith(caches.open(cacheName).then(async c=>await c.match(req)||fetch(req)));
 });

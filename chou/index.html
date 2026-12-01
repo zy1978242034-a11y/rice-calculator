@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="chou-version" content="1.1.0">
 <meta name="theme-color" content="#17664f"><meta name="description" content="个人营养、备餐与体重管理。PFC目标、米饭燕麦换算、饮食记录、整锅分装与趋势。">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="チョウの体重管理"><meta name="application-name" content="チョウの体重管理">
@@ -22,25 +23,909 @@ dialog{border:1px solid var(--line);border-radius:24px;padding:0;width:calc(100%
 @media(min-width:720px){main{padding:0 24px}.hero{height:280px}.hero h1{font-size:35px}.quick-grid{grid-template-columns:repeat(4,1fr)}.action-card{flex-direction:column;align-items:flex-start;padding:19px}.energy{padding:30px}.energy-number{font-size:58px}.ring{height:140px;width:140px}.summary-grid .card{padding:23px}.food-grid{grid-template-columns:repeat(3,1fr)}.topbar{padding-left:24px;padding-right:24px}.datebar{padding:0 24px}.two-col>.card{margin-bottom:16px}}
 @media(max-width:380px){main{padding:0 12px}.topbar{padding-left:12px;padding-right:12px}.datebar{padding:0 12px}.date-main input{width:126px}.date-controls button{padding:4px 6px;min-width:28px}.hero-content{padding:20px}.hero h1{font-size:25px}.hero-bottom>span{font-size:12px}.energy{padding:19px;gap:12px}.energy-number{font-size:40px}.ring{width:102px;height:102px}.card{padding:17px}.summary-grid{gap:7px}.summary-grid .card{padding:11px}.summary-grid h2{font-size:12px}.summary-grid .big{font-size:23px}.quick-grid{gap:9px}.action-card{gap:9px;padding:12px}.action-icon{width:34px;height:34px}.page-head h1{font-size:24px}.page-head>.btn{font-size:12px;padding:9px}.dialog-body{padding-left:17px;padding-right:17px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+:root{--visible-height:100dvh;--dashboard:#163f34;--dash-muted:#d0e5d5}
+.header-right{display:flex;align-items:center;gap:10px}
+#coverThumb{width:44px;height:44px;padding:0;border:1px solid #d2e2d8;border-radius:12px;overflow:hidden;background:#e5f0e8;color:#24634c;display:grid;place-items:center}
+#coverThumb img{width:100%;height:100%;object-fit:cover}
+.cover-preview{display:block;width:100%;max-height:58vh;object-fit:contain;margin:14px 0}
+.datebar{margin-top:8px;margin-bottom:10px}
+.date-main input{width:134px;font-size:16px;min-height:44px}
+.date-controls button{min-height:44px}
+.dashboard{padding:16px 18px;margin-bottom:11px;color:#fafdf8;background:var(--dashboard);border-color:var(--dashboard)}
+.dash-title,.dash-energy{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dash-title h1{font-size:19px;letter-spacing:0}
+.dash-title button{background:#265545;color:white;border-color:#638575;min-height:44px}
+.dash-energy{padding:10px 0 14px}
+.dash-energy span,.dash-energy p,.dash-energy small{color:var(--dash-muted);font-size:13px}
+.dash-energy p{margin:4px 0}
+.dash-amount{display:block;font-size:clamp(33px,9vw,56px);line-height:1.15;letter-spacing:-.03em}
+.dash-ring{width:80px;height:80px;border-radius:50%;padding:6px;flex:none;background:conic-gradient(#d7eca9 var(--percentage),#527063 0)}
+.dash-ring>div{height:100%;display:grid;place-content:center;text-align:center;background:var(--dashboard);border-radius:50%}
+.dash-ring b{font-size:18px}
+.dash-ring small{font-size:10px}
+.dash-macros,.quick-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.dash-macro{min-width:0;padding:7px 6px;text-align:left;display:grid;gap:4px;border-radius:10px;border:1px solid #658173;color:#f3fbf5;background:#2a5144}
+.dash-macro.p{--dash-bar:#add5ff}
+.dash-macro.f{--dash-bar:#f5cd8f}
+.dash-macro.c{--dash-bar:#c0e4a5}
+.dash-macro>span:first-child{font-size:12px;display:flex;align-items:center;gap:5px;font-weight:640}
+.dash-macro div,.dash-macro small{font-size:11px;color:var(--dash-muted);overflow-wrap:anywhere}
+.dash-macro b{font-size:15px;color:white}
+.dash-macro i{background:var(--dash-bar);width:6px;height:6px;border-radius:100%;flex:none}
+.dash-macro .bar-track{background:#506f60;height:4px}
+.dash-macro .bar-track span{background:var(--dash-bar)}
+.quick-three{margin:0 0 12px}
+.quick-three .btn{min-height:52px;padding:6px 3px;gap:5px;white-space:nowrap}
+.quick-three .btn svg{width:17px;height:17px}
+.exercise-home,.inline-summary,.week-switch,.draft-title{display:flex;justify-content:space-between;align-items:center;gap:9px}
+.exercise-home{padding:13px 16px}
+.exercise-home p{margin:2px 0 0;font-size:13px}
+.exercise-home>div:last-child{text-align:right}
+.exercise-home strong,.exercise-home small,.exercise-right small{display:block}
+.exercise-home h2{font-size:16px}
+.diet-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-radius:12px;background:#e4eee7;padding:4px;margin-bottom:14px}
+.diet-nav button{background:transparent;border:0;border-radius:9px;min-height:44px;padding:6px 4px;font-size:14px}
+.diet-nav button[aria-pressed=true]{background:#fff;color:#135442;font-weight:700}
+.page-head{align-items:center;margin:14px 0}
+.page-head>.btn{margin-top:0}
+.short-field{font-size:14px;font-weight:600}
+.short-field select{margin-left:8px;min-height:44px;border:1px solid #d0e2d6;border-radius:9px;padding:7px;background:white;color:var(--ink);font-size:16px}
+.search-box{display:grid;gap:5px;margin:12px 0}
+.search-box span{font-weight:600;font-size:14px}
+.search-box input{width:100%;min-height:46px;font-size:16px;border:1px solid #cddfd4;border-radius:11px;background:#f4f8f5;padding:8px 10px;color:var(--ink)}
+.search-list{max-height:min(33vh,255px);min-height:52px;overflow:auto;overscroll-behavior:contain}
+.food-line{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.food-hit{display:block;min-width:0;flex:1;min-height:50px;padding:8px 3px;text-align:left;background:none;border:0}
+.food-hit strong,.food-hit small{display:block;overflow-wrap:anywhere}
+.food-hit small{font-size:12px}
+.list-kicker{margin:15px 0 0;font-size:13px;color:#267854}
+.star{height:44px;width:44px;flex:none;border-radius:9px;border:0;background:#eff5ef;color:#2d6751;font-size:20px}
+.star[aria-pressed=true]{background:#fff0d0;color:#80560c}
+.meal-draft{border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:9px 10px;background:#f8fbf8}
+.meal-draft .field,#entryForm>.two-col .field,#workoutForm .two-col .field{margin:7px 0}
+.meal-draft .field input,.meal-draft .field select{min-width:0}
+.submit-strip{background:#fff;padding:8px 0 6px;position:sticky;bottom:-20px;z-index:1;border-top:1px solid var(--line);margin-top:8px}
+.submit-strip button{margin-top:6px}
+button:disabled{cursor:default;opacity:.52}
+dialog{max-height:min(calc(var(--visible-height) - 20px),88dvh);overscroll-behavior:contain}
+.dialog-feedback{position:sticky;top:64px;z-index:3;padding:8px 18px;background:#e9f5e9;color:#20573f;font-size:14px}
+.exercise-row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.exercise-row p{margin:3px 0;font-size:13px;overflow-wrap:anywhere}
+.exercise-right{text-align:right;min-width:96px}
+.week-stats{margin:12px 0}
+.week-stats div{display:grid;padding:10px 12px;border-radius:10px;background:#eff5ef}
+.week-stats strong,.inline-summary strong{font-size:21px;color:#154d3a}
+.week-stats span{font-size:13px}
+#coverThumb:focus-visible,.food-hit:focus-visible{outline-offset:-2px}
+@media(max-width:380px){
+ .header-right .connection{display:none}
+ .date-main input{width:126px}
+ .dashboard{padding:12px 10px}
+ .dash-energy{padding:7px 0 10px}
+ .dash-macro{padding:6px 4px}
+ .quick-three .btn{font-size:12px}
+ .datebar{gap:3px}
+}
+
 </style>
 </head><body>
-<header class="topbar"><div class="top-inner"><div class="brand-small"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 10a4 4 0 0 1 8 0l-4 2Z"/></svg></span>チョウの体重管理</div><span class="connection" id="connection">本机保存</span></div></header>
+<header class="topbar"><div class="top-inner"><div class="brand-small"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 10a4 4 0 0 1 8 0l-4 2Z"/></svg></span>チョウの体重管理</div><div class="header-right"><span class="connection" id="connection">本机保存</span><button type="button" id="coverThumb" data-act="cover-view" aria-label="设置封面"></button></div></div></header>
 <div id="storageAlert" class="storage-alert" role="alert" hidden></div>
 <div class="datebar"><div class="date-main"><strong id="dateLabel">今日</strong><input id="dateInput" type="date" aria-label="查看日期"></div><div class="date-controls"><button id="prevDay" aria-label="前一天">前日</button><button id="todayBtn">今天</button><button id="nextDay" aria-label="后一天">次日</button></div></div>
 <main id="view" aria-live="off"><noscript>请启用JavaScript后使用计算与记录功能。</noscript></main>
 <nav class="nav" aria-label="主要导航">
 <button type="button" data-tab="today" aria-label="今日"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='3' width='7' height='7' rx='2'/><rect x='14' y='3' width='7' height='7' rx='2'/><rect x='3' y='14' width='7' height='7' rx='2'/><rect x='14' y='14' width='7' height='7' rx='2'/></svg><span>今日</span></button>
 <button type="button" data-tab="diet" aria-label="饮食"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v8h4M20 3v18'/></svg><span>饮食</span></button>
-<button type="button" data-tab="tools" aria-label="工具"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='4' y='2.5' width='16' height='19' rx='3'/><path d='M8 7h8M8 12h1m6 0h1M8 17h1m6 0h1'/></svg><span>工具</span></button>
+<button type="button" data-tab="workout" aria-label="运动"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12h5l3-6 4 12 3-6h5"/></svg><span>运动</span></button>
 <button type="button" data-tab="trend" aria-label="趋势"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 3v17h17M7 15l4-5 4 2 5-7'/></svg><span>趋势</span></button>
 <button type="button" data-tab="me" aria-label="我的"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='8' r='4'/><path d='M4 21v-2a8 8 0 0 1 16 0v2'/></svg><span>我的</span></button>
 </nav>
-<dialog id="dialog" aria-label="编辑记录"></dialog>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
 <input type="file" id="coverInput" accept="image/*" hidden><input type="file" id="importInput" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="updateBar" class="floating-bar" hidden><span>新版本已就绪，更新保留本机记录。</span><button class="btn primary" data-act="apply-update">立即更新</button></div>
 <div id="undoBar" class="floating-bar" hidden><span>已删除一条饮食记录</span><button class="btn" data-act="undo">撤销删除</button></div>
-<script>const Core=(function makeCore() {
+<script>
+const APP_VERSION = "1.1.0";
+const InitialFoods = [
+  {
+    "id": "rice-raw",
+    "name": "日本白米（生米）",
+    "base": 100,
+    "unit": "g",
+    "k": 342,
+    "p": 6.1,
+    "f": 0.9,
+    "c": 77.6,
+    "fiber": 0.5,
+    "salt": 0,
+    "source": "文部科学省 八訂増補2023 / 01083",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01083_7",
+    "updated": "2026-12-01",
+    "ja": "精白米",
+    "aliases": "大米 生米 白米",
+    "category": "主食"
+  },
+  {
+    "id": "rice-cooked",
+    "name": "日本白米饭（熟）",
+    "base": 100,
+    "unit": "g",
+    "k": 156,
+    "p": 2.5,
+    "f": 0.3,
+    "c": 37.1,
+    "fiber": 1.5,
+    "salt": 0,
+    "source": "文部科学省 八訂増補2023 / 01088",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01088_7",
+    "updated": "2026-12-01",
+    "ja": "ご飯",
+    "aliases": "熟饭 熟米饭 白飯 ごはん",
+    "category": "主食"
+  },
+  {
+    "id": "oats",
+    "name": "燕麦（干燥）",
+    "base": 100,
+    "unit": "g",
+    "k": 350,
+    "p": 13.7,
+    "f": 5.7,
+    "c": 69.1,
+    "fiber": 9.4,
+    "salt": 0,
+    "source": "文部科学省 八訂増補2023 / 01004",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01004_7",
+    "updated": "2026-12-01",
+    "ja": "オートミール",
+    "aliases": "麦片 燕麦片",
+    "category": "主食"
+  },
+  {
+    "id": "egg",
+    "name": "鸡蛋（生，去壳可食部）",
+    "base": 100,
+    "unit": "g",
+    "k": 142,
+    "p": 12.2,
+    "f": 10.2,
+    "c": 0.4,
+    "fiber": 0,
+    "salt": 0.4,
+    "source": "文部科学省 八訂増補2023 / 12004",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=12_12004_7",
+    "updated": "2026-12-01",
+    "ja": "鶏卵",
+    "aliases": "全蛋 生鸡蛋 たまご",
+    "category": "蛋奶豆"
+  },
+  {
+    "id": "milk",
+    "name": "普通牛奶（按重量）",
+    "base": 100,
+    "unit": "g",
+    "k": 61,
+    "p": 3.3,
+    "f": 3.8,
+    "c": 4.8,
+    "fiber": 0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023 / 13003；包装按ml标注时另建食品",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=13_13003_7",
+    "updated": "2026-12-01",
+    "ja": "普通牛乳",
+    "aliases": "牛乳 ミルク",
+    "category": "蛋奶豆"
+  },
+  {
+    "id": "water",
+    "name": "烹饪用水",
+    "base": 100,
+    "unit": "g",
+    "k": 0,
+    "p": 0,
+    "f": 0,
+    "c": 0,
+    "fiber": 0,
+    "salt": 0,
+    "source": "用于无能量的加水换算",
+    "updated": "2026-12-01",
+    "ja": "水",
+    "aliases": "清水",
+    "category": "油与调味"
+  },
+  {
+    "id": "mext-11140",
+    "name": "猪里脊（生，瘦肉）",
+    "ja": "豚ヒレ",
+    "aliases": "猪肉 猪小里脊 豬肉 生重",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 118.0,
+    "p": 22.2,
+    "f": 3.7,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11140",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11140_7"
+  },
+  {
+    "id": "mext-11278",
+    "name": "猪里脊（烤，瘦肉）",
+    "ja": "豚ヒレ",
+    "aliases": "猪肉 猪小里脊 豬肉 熟重 熟 烧烤 焼き",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 202.0,
+    "p": 39.3,
+    "f": 5.9,
+    "c": 0.4,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11278",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11278_7"
+  },
+  {
+    "id": "mext-11127",
+    "name": "猪外脊（生，瘦肉）",
+    "ja": "豚ロース",
+    "aliases": "猪肉 猪大排 豬肉 生重",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 140.0,
+    "p": 22.7,
+    "f": 5.6,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11127",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11127_7"
+  },
+  {
+    "id": "mext-11123",
+    "name": "猪外脊（生，带肥肉）",
+    "ja": "豚ロース",
+    "aliases": "猪肉 猪大排 豬肉 生重",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 248.0,
+    "p": 19.3,
+    "f": 19.2,
+    "c": 0.2,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11123",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11123_7"
+  },
+  {
+    "id": "mext-11124",
+    "name": "猪外脊（烤，带肥肉）",
+    "ja": "豚ロース",
+    "aliases": "猪肉 猪大排 豬肉 熟重 熟 烧烤 焼き",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 310.0,
+    "p": 26.7,
+    "f": 22.7,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11124",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11124_7"
+  },
+  {
+    "id": "mext-11129",
+    "name": "猪五花（生，带肥肉）",
+    "ja": "豚バラ",
+    "aliases": "五花肉 三层肉 猪肉 生重",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 366.0,
+    "p": 14.4,
+    "f": 35.4,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11129",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11129_7"
+  },
+  {
+    "id": "mext-11277",
+    "name": "猪五花（烤，带肥肉）",
+    "ja": "豚バラ",
+    "aliases": "五花肉 三层肉 猪肉 熟重 熟 烧烤 焼き",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 444.0,
+    "p": 19.6,
+    "f": 43.9,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11277",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11277_7"
+  },
+  {
+    "id": "mext-11163",
+    "name": "猪肉末（生）",
+    "ja": "豚ひき肉",
+    "aliases": "猪肉馅 猪绞肉 生重",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 209.0,
+    "p": 17.7,
+    "f": 17.2,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11163",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11163_7"
+  },
+  {
+    "id": "mext-11280",
+    "name": "猪肉末（烤）",
+    "ja": "豚ひき肉",
+    "aliases": "猪肉馅 猪绞肉 熟重 熟 烧烤 焼き",
+    "category": "猪肉",
+    "base": 100,
+    "unit": "g",
+    "k": 289.0,
+    "p": 25.7,
+    "f": 21.5,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11280",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11280_7"
+  },
+  {
+    "id": "mext-11220",
+    "name": "鸡胸肉（生，去皮）",
+    "ja": "鶏むね肉",
+    "aliases": "鸡胸 鸡脯 胸肉 生重 皮なし 皮無し 去皮鸡胸肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 105.0,
+    "p": 23.3,
+    "f": 1.9,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11220",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11220_7"
+  },
+  {
+    "id": "mext-11219",
+    "name": "鸡胸肉（生，带皮）",
+    "ja": "鶏むね肉",
+    "aliases": "鸡胸 鸡脯 胸肉 生重 皮つき 带皮鸡胸肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 133.0,
+    "p": 21.3,
+    "f": 5.9,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11219",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11219_7"
+  },
+  {
+    "id": "mext-11288",
+    "name": "鸡胸肉（烤，去皮）",
+    "ja": "鶏むね肉",
+    "aliases": "鸡胸 鸡脯 胸肉 熟重 熟 烧烤 焼き 皮なし 皮無し 去皮鸡胸肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 177.0,
+    "p": 38.8,
+    "f": 3.3,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11288",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11288_7"
+  },
+  {
+    "id": "mext-11287",
+    "name": "鸡胸肉（烤，带皮）",
+    "ja": "鶏むね肉",
+    "aliases": "鸡胸 鸡脯 胸肉 熟重 熟 烧烤 焼き 皮つき 带皮鸡胸肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 215.0,
+    "p": 34.7,
+    "f": 9.1,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11287",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11287_7"
+  },
+  {
+    "id": "mext-11224",
+    "name": "鸡腿肉（生，去皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 生重 皮なし 皮無し 去皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 113.0,
+    "p": 19.0,
+    "f": 5.0,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11224",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11224_7"
+  },
+  {
+    "id": "mext-11221",
+    "name": "鸡腿肉（生，带皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 生重 皮つき 带皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 190.0,
+    "p": 16.6,
+    "f": 14.2,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11221",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11221_7"
+  },
+  {
+    "id": "mext-11226",
+    "name": "鸡腿肉（水煮，去皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 熟 水煮 ゆで 皮なし 皮無し 去皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 141.0,
+    "p": 25.1,
+    "f": 5.2,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11226",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11226_7"
+  },
+  {
+    "id": "mext-11223",
+    "name": "鸡腿肉（水煮，带皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 熟 水煮 ゆで 皮つき 带皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 216.0,
+    "p": 22.0,
+    "f": 15.2,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11223",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11223_7"
+  },
+  {
+    "id": "mext-11225",
+    "name": "鸡腿肉（烤，去皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 熟重 熟 烧烤 焼き 皮なし 皮無し 去皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 145.0,
+    "p": 25.5,
+    "f": 5.7,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11225",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11225_7"
+  },
+  {
+    "id": "mext-11222",
+    "name": "鸡腿肉（烤，带皮）",
+    "ja": "鶏もも肉",
+    "aliases": "鸡腿 雞腿 鸡大腿 熟重 熟 烧烤 焼き 皮つき 带皮鸡腿肉",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 220.0,
+    "p": 26.3,
+    "f": 13.9,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11222",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11222_7"
+  },
+  {
+    "id": "mext-11227",
+    "name": "鸡小胸（生）",
+    "ja": "鶏ささみ",
+    "aliases": "鸡里脊 鸡柳 生重",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 98.0,
+    "p": 23.9,
+    "f": 0.8,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11227",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11227_7"
+  },
+  {
+    "id": "mext-11229",
+    "name": "鸡小胸（水煮）",
+    "ja": "鶏ささみ",
+    "aliases": "鸡里脊 鸡柳 熟 水煮 ゆで",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 121.0,
+    "p": 29.6,
+    "f": 1.0,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11229",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11229_7"
+  },
+  {
+    "id": "mext-11228",
+    "name": "鸡小胸（烤）",
+    "ja": "鶏ささみ",
+    "aliases": "鸡里脊 鸡柳 熟重 熟 烧烤 焼き",
+    "category": "鸡肉",
+    "base": 100,
+    "unit": "g",
+    "k": 132.0,
+    "p": 31.7,
+    "f": 1.4,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 11228",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=11_11228_7"
+  },
+  {
+    "id": "mext-04032",
+    "name": "木棉豆腐（较硬）",
+    "ja": "木綿豆腐",
+    "aliases": "豆腐 北豆腐",
+    "category": "蛋奶豆",
+    "base": 100,
+    "unit": "g",
+    "k": 73.0,
+    "p": 7.0,
+    "f": 4.9,
+    "c": 1.5,
+    "fiber": 1.1,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 04032",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=4_04032_7"
+  },
+  {
+    "id": "mext-04033",
+    "name": "绢豆腐（较软）",
+    "ja": "絹ごし豆腐",
+    "aliases": "豆腐 嫩豆腐",
+    "category": "蛋奶豆",
+    "base": 100,
+    "unit": "g",
+    "k": 56.0,
+    "p": 5.3,
+    "f": 3.5,
+    "c": 2.0,
+    "fiber": 0.9,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 04033",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=4_04033_7"
+  },
+  {
+    "id": "mext-04046",
+    "name": "纳豆（不含调味包）",
+    "ja": "糸引き納豆",
+    "aliases": "なっとう 納豆",
+    "category": "蛋奶豆",
+    "base": 100,
+    "unit": "g",
+    "k": 184.0,
+    "p": 16.5,
+    "f": 10.0,
+    "c": 12.1,
+    "fiber": 9.5,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 04046",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=4_04046_7"
+  },
+  {
+    "id": "mext-13025",
+    "name": "无糖酸奶（全脂）",
+    "ja": "無糖ヨーグルト",
+    "aliases": "酸奶 優格",
+    "category": "蛋奶豆",
+    "base": 100,
+    "unit": "g",
+    "k": 56.0,
+    "p": 3.6,
+    "f": 3.0,
+    "c": 4.9,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 13025",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=13_13025_7"
+  },
+  {
+    "id": "mext-13053",
+    "name": "无糖酸奶（低脂）",
+    "ja": "無糖ヨーグルト",
+    "aliases": "酸奶 優格",
+    "category": "蛋奶豆",
+    "base": 100,
+    "unit": "g",
+    "k": 40.0,
+    "p": 3.7,
+    "f": 1.0,
+    "c": 5.2,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 13053",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=13_13053_7"
+  },
+  {
+    "id": "mext-10130",
+    "name": "银鲑（养殖，生）",
+    "ja": "ぎんざけ",
+    "aliases": "三文鱼 鲑鱼 サーモン 鮭",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 188.0,
+    "p": 19.6,
+    "f": 12.8,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.1,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10130",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10130_7"
+  },
+  {
+    "id": "mext-10131",
+    "name": "银鲑（养殖，烤）",
+    "ja": "ぎんざけ",
+    "aliases": "三文鱼 鲑鱼 サーモン 鮭 熟重 熟 烧烤 焼き",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 236.0,
+    "p": 25.2,
+    "f": 15.8,
+    "c": 0.4,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10131",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10131_7"
+  },
+  {
+    "id": "mext-10134",
+    "name": "白鲑（生）",
+    "ja": "しろさけ",
+    "aliases": "三文鱼 鲑鱼 サケ 鮭 生重",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 124.0,
+    "p": 22.3,
+    "f": 4.1,
+    "c": 0.1,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10134",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10134_7"
+  },
+  {
+    "id": "mext-10154",
+    "name": "鲭鱼（生）",
+    "ja": "まさば",
+    "aliases": "青花鱼 サバ 鯖 生重",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 211.0,
+    "p": 20.6,
+    "f": 16.8,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.3,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10154",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10154_7"
+  },
+  {
+    "id": "mext-10155",
+    "name": "鲭鱼（水煮）",
+    "ja": "まさば",
+    "aliases": "青花鱼 サバ 鯖 熟 水煮 ゆで",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 253.0,
+    "p": 22.6,
+    "f": 22.6,
+    "c": 0.3,
+    "fiber": 0.0,
+    "salt": 0.2,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10155",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10155_7"
+  },
+  {
+    "id": "mext-10156",
+    "name": "鲭鱼（烤）",
+    "ja": "まさば",
+    "aliases": "青花鱼 サバ 鯖 熟重 熟 烧烤 焼き",
+    "category": "鱼类",
+    "base": 100,
+    "unit": "g",
+    "k": 264.0,
+    "p": 25.2,
+    "f": 22.4,
+    "c": 0.4,
+    "fiber": 0.0,
+    "salt": 0.3,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 10156",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=10_10156_7"
+  },
+  {
+    "id": "mext-14008",
+    "name": "菜籽油",
+    "ja": "なたね油",
+    "aliases": "食用油 油 キャノーラ油",
+    "category": "油与调味",
+    "base": 100,
+    "unit": "g",
+    "k": 887.0,
+    "p": 0.0,
+    "f": 100.0,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 14008",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=14_14008_7"
+  },
+  {
+    "id": "mext-14001",
+    "name": "橄榄油",
+    "ja": "オリーブ油",
+    "aliases": "食用油 油",
+    "category": "油与调味",
+    "base": 100,
+    "unit": "g",
+    "k": 894.0,
+    "p": 0.0,
+    "f": 100.0,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 14001",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=14_14001_7"
+  },
+  {
+    "id": "mext-14002",
+    "name": "芝麻油",
+    "ja": "ごま油",
+    "aliases": "食用油 香油 油",
+    "category": "油与调味",
+    "base": 100,
+    "unit": "g",
+    "k": 890.0,
+    "p": 0.0,
+    "f": 100.0,
+    "c": 0.0,
+    "fiber": 0.0,
+    "salt": 0.0,
+    "source": "文部科学省 八訂増補2023・2026年3月更正 / 14002",
+    "url": "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=14_14002_7"
+  },
+  {
+    "id": "label-whey",
+    "name": "SAVAS 乳清蛋白粉（浓巧克力味）",
+    "ja": "ザバス ホエイプロテイン100 リッチショコラ味",
+    "aliases": "蛋白粉 巧克力 プロテイン",
+    "category": "蛋白粉与即食",
+    "base": 28,
+    "unit": "g",
+    "portion": 28,
+    "scoop": 7,
+    "k": 108,
+    "p": 19.5,
+    "f": 2,
+    "c": 3.7,
+    "fiber": 1.4,
+    "salt": null,
+    "source": "明治官网 · 每份28 g，原装勺约4勺/份 · 食盐0.31–0.76 g/份",
+    "url": "https://www.meiji.co.jp/sports/savas/products/muscle_sports/whey100.html"
+  },
+  {
+    "id": "label-drink",
+    "name": "SAVAS 蛋白饮料（零脂可可）",
+    "ja": "ザバス MILK PROTEIN 脂肪0 ココア風味",
+    "aliases": "乳蛋白 饮料 プロテイン",
+    "category": "蛋白粉与即食",
+    "base": 200,
+    "unit": "ml",
+    "portion": 200,
+    "scoop": null,
+    "k": 103,
+    "p": 15,
+    "f": 0,
+    "c": 10.8,
+    "fiber": null,
+    "salt": 0.26,
+    "source": "明治官网 · 每瓶200 mL · 膳食纤维0–0.7 g/瓶",
+    "url": "https://www.meiji.co.jp/products/sports/4902705014541.html"
+  },
+  {
+    "id": "label-lawson",
+    "name": "罗森即食鸡胸（原味）",
+    "ja": "ローソン サラダチキン プレーン",
+    "aliases": "便利店鸡胸 Lawson 熟鸡胸",
+    "category": "蛋白粉与即食",
+    "base": 110,
+    "unit": "g",
+    "portion": 110,
+    "scoop": null,
+    "k": 141,
+    "p": 30.3,
+    "f": 2.1,
+    "c": 0.2,
+    "fiber": 0,
+    "salt": 0.9,
+    "source": "罗森官网 · 每包110 g",
+    "url": "https://www.lawson.co.jp/sp/recommend/original/detail/1507463_2168.html"
+  },
+  {
+    "id": "label-onigiri",
+    "name": "7-Eleven 红鲑鱼饭团",
+    "ja": "セブン‐イレブン 手巻おにぎり 炭火焼紅しゃけ",
+    "aliases": "饭团 鮭 おむすび 711",
+    "category": "蛋白粉与即食",
+    "base": 1,
+    "unit": "份",
+    "portion": null,
+    "scoop": null,
+    "k": 174,
+    "p": 4.6,
+    "f": 1.8,
+    "c": 35.9,
+    "fiber": 1.9,
+    "salt": 0.89,
+    "source": "7-Eleven 官网 · 按个，净重未公布",
+    "url": "https://www.sej.co.jp/products/a/item/040302"
+  }
+];
+const Core=(function makeCore() {
   const keys=["k","p","f","c","fiber","salt"];
   const finite=v=>typeof v==="number"&&Number.isFinite(v);
   function num(v,min=0,max=100000) {
@@ -114,7 +999,7 @@ dialog{border:1px solid var(--line);border-radius:24px;padding:0;width:calc(100%
   function remaining(state,batch){return batch.weight-state.entries.filter(e=>e.batchId===batch.id).reduce((s,e)=>s+e.qty,0);}
   function fresh(foods){return {schema:1,profile:{w:null,h:null,age:null,sex:"",pal:1.55,goalWeight:null},goals:[],daily:{},entries:[],weights:[],foods:JSON.parse(JSON.stringify(foods)),meals:[{id:"breakfast",name:"早餐",ratio:25},{id:"lunch",name:"午餐",ratio:35},{id:"dinner",name:"晚餐 / 练后",ratio:40}],favorites:[],batches:[],rice:{ratio:1.4,yield:2.1,go:150,density:37.1},coverPosition:38};}
   function validate(s){
-    if(!s||s.schema!==1||!s.profile||typeof s.daily!=="object"||!s.daily||Array.isArray(s.daily))throw Error("备份格式或版本不支持");
+    if(!s||![1,2].includes(s.schema)||!s.profile||typeof s.daily!=="object"||!s.daily||Array.isArray(s.daily))throw Error("备份格式或版本不支持");
     for(const key of ["goals","entries","weights","foods","meals","favorites","batches"])if(!Array.isArray(s[key])||s[key].length>100000)throw Error("备份中的"+key+"不正确");
     s.foods.forEach(foodValid);
     const foodIds=s.foods.map(f=>f.id);if(new Set(foodIds).size!==foodIds.length)throw Error("食品ID重复");
@@ -139,30 +1024,771 @@ dialog{border:1px solid var(--line);border-radius:24px;padding:0;width:calc(100%
   }
   return {keys,num,optional,validDay,shiftDay,japanDay,goal,nutrient,aggregate,foodValid,scaledFood,rice,rmr,targetFor,dayEntries,average,remaining,fresh,validate};
 })();
+
+const Exercise = (() => {
+  const names = {run:"跑步", strength:"力量训练", walk:"快走 / 步行", bike:"骑行", other:"其他"};
+  const speeds = {
+    run: [[2.6,3.7,3.3,"12026"],[4,4.2,6.5,"12028"],[4.3,4.8,7.8,"12029"],[5,5.2,8.5,"12030"],
+      [5.5,5.8,9,"12045"],[6,6.3,9.3,"12050"],[6.7,6.7,10.5,"12060"],[7,7,11,"12070"],
+      [7.5,7.5,11.8,"12080"],[8,8,12,"12090"],[8.6,8.6,12.5,"12100"],[9,9,13,"12110"],
+      [9.3,9.6,14.8,"12115"],[10,10,14.8,"12120"],[11,11,16.8,"12130"],[12,12,18.5,"12132"],
+      [13,13,19.8,"12134"],[14,14,23,"12135"]],
+    walk:[[1,1.99,2.3,"17151"],[2,2.4,2.8,"17152"],[2.5,2.5,3,"17170"],[2.8,3.4,3.8,"17190"],
+      [3.5,3.9,4.8,"17200"],[4,4.4,5.5,"17220"],[4.5,4.9,7,"17230"],[5,5.5,8.5,"17231"]],
+    bike:[[1,9.99,4,"01010"],[10,11.9,6.8,"01020"],[12,13.9,8,"01030"],
+      [14,15.9,10,"01040"],[16,19,12,"01050"]]
+  };
+  const intensity = {
+    strength:[["body","普通自重训练",3,"02056"],["normal","常规多动作负重（8–15次）",3.5,"02054"],
+      ["squat","以深蹲／硬拉为主",5,"02052"],["hard","高强度举重",6,"02050"]],
+    walk:[["slow","平地慢走",2.8,"17152"],["normal","平地中速步行",3.8,"17190"],["hard","平地快走",4.8,"17200"]],
+    bike:[["slow","轻松骑行",4.3,"01015"],["normal","中等强度骑行",7,"01016"],["hard","高强度骑行",9,"01017"]]
+  };
+  const modes = {none:"仅记录训练",met:"MET 估算",manual:"手填主动消耗"};
+  const source = {
+    run:"https://pacompendium.com/running/",walk:"https://pacompendium.com/walking/",
+    bike:"https://pacompendium.com/bicycling/",strength:"https://pacompendium.com/conditioning-exercise/"
+  };
+  const active = (met,kg,min) => (met-1)*3.5*kg*min/200;
+  function weight(state,date) {
+    const hit=state.weights.filter(w=>w.date<=date).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+    if(hit) return [hit.w,"称重 "+hit.date];
+    if(state.profile.w!=null) return [state.profile.w,"身体资料参考值"];
+    return [null,null];
+  }
+  function speedMatch(type,km,min) {
+    const mph=km*60/min/1.609344;
+    const bands=speeds[type];
+    if(mph<bands[0][0] || mph>bands.at(-1)[1]) throw Error("速度超出估算范围。请核对运动类型或选择手填／仅记录。");
+    const gap=band=>Math.max(band[0]-mph,mph-band[1],0);
+    const [lo,hi,met,code]=bands.reduce((best,row)=>gap(row)<gap(best)?row:best);
+    return {met,code,approximate:mph<lo||mph>hi};
+  }
+  function make(form,state,id,prior) {
+    const {date,type,mode}=form;
+    if(!Core.validDay(date)||date>Core.japanDay()) throw Error("请选择今天或过去的日期");
+    if(!Object.hasOwn(names,type)||!Object.hasOwn(modes,mode)) throw Error("运动类型或消耗来源不正确");
+    const minutes=Core.num(form.minutes,.1,1440);
+    const distance=speeds[type]?Core.optional(form.distance,.001,500):null;
+    const selected=intensity[type]?.find(row=>row[0]===form.intensity);
+    const row={
+      id,date,type,mode,minutes,distance,intensity:selected?.[0]||"",
+      part:type==="strength"?String(form.part||"").trim().slice(0,50):"",
+      note:String(form.note||"").trim().slice(0,250),kcal:null,calculation:null
+    };
+    if(mode==="manual"){
+      row.kcal=Core.num(form.kcal,0,20000);
+      row.manualSource=form.manualSource==="watch"?"watch":"other";
+    } else if(mode==="met"){
+      const manualWeight=Core.optional(form.kg,20,400);
+      let [kg,weightSource]=weight(state,date);
+      if(prior?.calculation && prior.date===date && form.reweight!=="yes"){
+        ({kg,weightSource}=prior.calculation);
+      }
+      if(manualWeight!==null){kg=manualWeight;weightSource="手填体重";}
+      kg=Core.optional(kg,20,400);
+      if(kg===null) throw Error("缺少体重。可手填体重，或选择手填消耗／仅记录训练。");
+      let match;
+      if(distance!==null) match=speedMatch(type,distance,minutes);
+      else if(selected) match={met:selected[2],code:selected[3],approximate:false};
+      else throw Error("MET 估算需要跑步距离，或需要为其他支持的活动选择强度。");
+      row.calculation={...match,kg,weightSource,method:distance===null?"intensity":"speed",edition:"2024 Adult Compendium"};
+      row.kcal=active(match.met,kg,minutes);
+    }
+    return valid(row);
+  }
+  function valid(row){
+    if(!row || typeof row.id!=="string" || !row.id || row.id.length>100 ||
+      !Core.validDay(row.date)||!Object.hasOwn(names,row.type)||!Object.hasOwn(modes,row.mode)||
+      typeof row.minutes!=="number"||typeof row.note!=="string"||row.note.length>250||
+      typeof row.part!=="string"||row.part.length>50) throw Error("运动记录格式不正确");
+    Core.num(row.minutes,.1,1440);
+    if(row.distance!==null){
+      if(!speeds[row.type]||typeof row.distance!=="number") throw Error("运动距离不正确");
+      Core.num(row.distance,.001,500);
+    }
+    if(row.intensity!==""&&!intensity[row.type]?.some(r=>r[0]===row.intensity)) throw Error("运动强度不正确");
+    if(row.mode==="none"){
+      if(row.kcal!==null||row.calculation!==null) throw Error("仅记录训练的消耗必须留空");
+    }else{
+      if(!Number.isFinite(row.kcal)||row.kcal<0)throw Error("主动消耗数值不正确");
+      if(row.mode==="manual"){
+        if(!["watch","other"].includes(row.manualSource)||row.calculation!==null||row.kcal>20000) throw Error("手填消耗格式不正确");
+      }else{
+        const c=row.calculation;
+        if(!c||!source[row.type]||!Number.isFinite(c.met)||!Number.isFinite(c.kg)||
+          !/^\d{5}$/.test(c.code)||typeof c.weightSource!=="string"||c.weightSource.length>80||
+          c.edition!=="2024 Adult Compendium"||typeof c.approximate!=="boolean"||
+          c.method!==(row.distance===null?"intensity":"speed")) throw Error("运动估算依据不正确");
+        Core.num(c.kg,20,400);
+        Core.num(c.met,1.1,30);
+        if(Math.abs(row.kcal-active(c.met,c.kg,row.minutes))>.001)throw Error("记录的消耗与估算依据不一致");
+      }
+    }
+    return row;
+  }
+  function pace(km,min) {
+    if(km===null)return null;
+    const seconds=Math.round(min*60/km);
+    return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  }
+  function week(day){
+    const d=new Date(day+"T12:00:00Z").getUTCDay();
+    const start=Core.shiftDay(day,-((d+6)%7));
+    return [start,Core.shiftDay(start,6)];
+  }
+  function stats(rows){
+    const sum={estimated:0,manual:0,missing:0,known:0,estimates:0,run:0,runMin:0,km:null,noDistance:0,strength:0,strengthMin:0};
+    for(const row of rows){
+      if(row.mode==="none")sum.missing++;
+      else {
+        sum.known++;
+        if(row.mode==="met"){sum.estimated+=row.kcal;sum.estimates++;}
+        else sum.manual+=row.kcal;
+      }
+      if(row.type==="run"){
+        sum.run++;sum.runMin+=row.minutes;
+        if(row.distance===null)sum.noDistance++;else sum.km=(sum.km??0)+row.distance;
+      }
+      if(row.type==="strength"){sum.strength++;sum.strengthMin+=row.minutes;}
+    }
+    return sum;
+  }
+  return {names,speeds,intensity,modes,source,make,valid,pace,week,stats};
+})();
+
+const Data = (() => {
+  const groups=["主食","鸡肉","猪肉","鱼类","蛋奶豆","蛋白粉与即食","油与调味","其他"];
+  const unitLabels={g:"g",ml:"mL","份":"份",scoop:"勺"};
+  const unitLabel=unit=>unitLabels[unit];
+  function criterion(f){return f.unit==="份"&&f.base===1?"每份":"每 "+f.base+" "+unitLabel(f.unit);}
+  function lookup(text) {
+    return String(text||"").normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+  }
+  function search(foods,query) {
+    const tokens=lookup(query).trim().split(/\s+/).filter(Boolean);
+    return foods.filter(f=>{
+      const text=lookup([f.name,f.ja,f.aliases,f.category].join(" "));
+      return tokens.every(t=>text.includes(t));
+    });
+  }
+  function units(f){
+    const choices=[[f.unit,unitLabel(f.unit)]];
+    if(f.portion)choices.unshift(["份","份 · "+f.portion+" "+unitLabel(f.unit)+"/份"]);
+    if(f.scoop)choices.push(["scoop","勺 · "+f.scoop+" g/勺"]);
+    return choices;
+  }
+  function multiplier(f,unit){
+    if(unit===f.unit)return 1;
+    if(unit==="份"&&f.portion)return f.portion;
+    if(unit==="scoop"&&f.unit==="g"&&f.scoop)return f.scoop;
+    throw Error("此食物没有该计量单位的换算依据");
+  }
+  function quantity(f,n,unit,min=0){return Core.num(Core.num(n,min,100000)*multiplier(f,unit),min,100000);}
+  function foodValid(f){
+    Core.foodValid(f);
+    for(const key of ["ja","aliases"]){
+      if(f[key]!=null&&(typeof f[key]!=="string"||f[key].length>260))throw Error("食品搜索资料不正确");
+    }
+    if(f.category!=null&&!groups.includes(f.category))throw Error("食品类别不正确");
+    if(f.portion!=null&&(typeof f.portion!=="number"||f.unit==="份"))throw Error("每份净重或容量不正确");
+    if(f.scoop!=null&&(typeof f.scoop!=="number"||f.unit!=="g"))throw Error("勺必须按克换算");
+    Core.optional(f.portion,.01,100000);Core.optional(f.scoop,.01,1000);
+    return f;
+  }
+  function validate(state){
+    Core.validate(state);
+    if(state.schema!==2||!Array.isArray(state.workouts)||state.workouts.length>100000||
+      !Array.isArray(state.stars)||state.stars.length>state.foods.length)throw Error("备份版本或记录结构不正确");
+    state.foods.forEach(foodValid);
+    const ids=new Set(state.foods.map(f=>f.id));
+    if(new Set(state.stars).size!==state.stars.length||state.stars.some(id=>!ids.has(id)))throw Error("食品收藏不正确");
+    const exerciseIds=new Set();
+    for(const row of state.workouts){
+      Exercise.valid(row);
+      if(exerciseIds.has(row.id))throw Error("运动记录重复");
+      exerciseIds.add(row.id);
+    }
+    const checkUsage=item=>{
+      foodValid(item.food);
+      if(item.displayUnit!==undefined && Math.abs(quantity(item.food,item.displayQty,item.displayUnit,.0001)-item.qty)>.001) {
+        throw Error("食品历史记录的用量换算不一致");
+      }
+    };
+    state.entries.forEach(checkUsage);
+    state.favorites.forEach(f=>f.items.forEach(checkUsage));
+    state.batches.forEach(b=>foodValid(b.food));
+    if(state.coverKey!==null&&state.coverKey!=="cover"&&
+      (typeof state.coverKey!=="string"||!/^cover:v2:[\w-]{1,100}$/.test(state.coverKey)))throw Error("封面索引不正确");
+    return state;
+  }
+  function migrate(state,catalog){
+    Core.validate(state);
+    const missing=new Map(catalog.map(item=>[item.id,item]));
+    const foods=state.foods.map(item=>{
+      const reference=missing.get(item.id);
+      missing.delete(item.id);
+      if(!reference)return item;
+      const {ja,aliases,category}=reference;
+      return {...item,ja:item.ja??ja,aliases:item.aliases??aliases,category:item.category??category};
+    }).concat([...missing.values()].map(item=>({...item})));
+    const extension=state.schema===1?{workouts:[],stars:[],coverKey:"cover"}:{};
+    return validate({...state,...extension,schema:2,foods});
+  }
+  function cover(value){
+    if(value===""||value==null)return "";
+    if(typeof value!=="string"||value.length>16_000_000||
+      !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error("封面格式无效");
+    return value;
+  }
+  return {groups,criterion,unitLabel,search,units,multiplier,quantity,foodValid,validate,migrate,cover};
+})();
+
 (function appMain(Core, initialFoods) {
 "use strict";
-const VERSION="1.0.0",KEY="chou.weight.v1";
+const VERSION=APP_VERSION,KEY="chou.weight.v2";
 const $=id=>document.getElementById(id),esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=(x,d=1)=>x===null||x===undefined||!Number.isFinite(x)?"—":new Intl.NumberFormat("zh-CN",{maximumFractionDigits:d}).format(x);
 const uuid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const labels={k:"热量",p:"蛋白质",f:"脂肪",c:"碳水",fiber:"膳食纤维",salt:"食盐相当量"};
 const stages={cut:"减脂",maintain:"维持",gain:"增肌",custom:"自定义"};
-let raw=null,S,storageProblem="",blocked=false,memoryOnly=false,cover="",pendingImport=null,context={},currentToolFood=null,currentToolQty=0,undo=null;
-try{raw=localStorage.getItem(KEY);S=raw?Core.validate(JSON.parse(raw)):Core.fresh(initialFoods);}catch(e){S=Core.fresh(initialFoods);blocked=!!raw;storageProblem=raw?"本地数据读取失败，已保护原数据。请先导出原始数据，勿重复记录。":"当前为临时模式，关闭页面前请导出备份。";memoryOnly=!raw;}
-const ui={tab:"today",day:Core.japanDay(),tool:"rice",trend:30};
+let raw=null,persisted=null,S,storageProblem="",blocked=false,memoryOnly=false,mediaBusy=false;
+let cover="",context={},currentToolFood=null,currentToolQty=0,undo=null;
+const ui={tab:"today",day:Core.japanDay(),tool:"rice",trend:30,diet:"log",query:"",category:"",settingsTool:"",week:0,calcFood:null};
 let timer;
-function toast(t){$("toast").textContent=t;$("toast").classList.add("show");clearTimeout(timer);timer=setTimeout(()=>$("toast").classList.remove("show"),4200);}
+function toast(t){
+ const feedback=$("dialogFeedback");
+ if($("dialog").open&&feedback){feedback.hidden=false;feedback.textContent=t;return;}
+ $("toast").textContent=t;$("toast").classList.add("show");
+ clearTimeout(timer);timer=setTimeout(()=>$("toast").classList.remove("show"),4200);
+}
+
+function startState(){
+  const fresh=()=>Data.migrate(Core.fresh(initialFoods),initialFoods);
+  let candidate;
+  try{
+    persisted=localStorage.getItem(KEY);
+    candidate=persisted??localStorage.getItem("chou.weight.v1");
+  }catch{
+    memoryOnly=true;
+    storageProblem="浏览器没有开放本机存储。关闭前请导出备份。";
+    return fresh();
+  }
+  if(candidate===null)return fresh();
+  try{
+    const value=Data.migrate(JSON.parse(candidate),initialFoods);
+    const next=JSON.stringify(value);
+    if(next!==persisted)localStorage.setItem(KEY,next);
+    persisted=next;
+    return value;
+  }catch{
+    raw=candidate;
+    blocked=true;
+    storageProblem="本机数据未能升级，原始记录仍在。可从「我的」导出原始数据。";
+    return fresh();
+  }
+}
+function storeState(state){
+  if(blocked)throw Error("目前不能保存，请刷新或先导出原始数据。");
+  Data.validate(state);
+  if(!memoryOnly){
+    if(localStorage.getItem(KEY)!==persisted){
+      blocked=true;
+      storageProblem="另一窗口更新了本机记录，请刷新页面。";
+      $("storageAlert").textContent=storageProblem;
+      $("storageAlert").hidden=false;
+      throw Error(storageProblem);
+    }
+    const snapshot=JSON.stringify(state);
+    localStorage.setItem(KEY,snapshot);
+    persisted=snapshot;
+  }
+  S=state;
+}
 function save(mutator,rerender=true){
-  if(blocked){toast("请先导出并修复原始数据");return false;}
-  let draft=clone(S);try{mutator(draft);Core.validate(draft);if(!memoryOnly)localStorage.setItem(KEY,JSON.stringify(draft));S=draft;if(rerender)render();return true;}catch(e){toast(e.message||"保存失败，请导出备份并检查存储空间");return false;}
+  try{
+    const draft=clone(S);
+    mutator(draft);
+    storeState(draft);
+    if(rerender)render();
+    return true;
+  }catch(error){
+    toast(error.name==="QuotaExceededError"?"本机空间不足，请先导出备份。":error.message||"保存失败");
+    return false;
+  }
 }
 function picDb(){
- return new Promise((res,rej)=>{if(!globalThis.indexedDB)return rej(Error("浏览器限制照片保存"));const q=indexedDB.open("chou-private-media",1);q.onupgradeneeded=()=>{q.result.createObjectStore("media");};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+  return new Promise((resolve,reject)=>{
+    if(!globalThis.indexedDB){reject(Error("此浏览器限制照片保存"));return;}
+    const q=indexedDB.open("chou-private-media",1);
+    q.onupgradeneeded=()=>q.result.createObjectStore("media");
+    q.onsuccess=()=>resolve(q.result);
+    q.onerror=()=>reject(q.error);
+  });
 }
-async function photoRead(){let db=await picDb();return new Promise((res,rej)=>{let tx=db.transaction("media"),r=tx.objectStore("media").get("cover");r.onsuccess=()=>res(r.result||"");r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});}
-async function photoWrite(data){let db=await picDb();return new Promise((res,rej)=>{let tx=db.transaction("media","readwrite");tx.objectStore("media").put(data,"cover");tx.oncomplete=()=>{db.close();res();};tx.onerror=()=>{db.close();rej(tx.error);};tx.onabort=()=>rej(tx.error);});}
+async function photoOperation(mode,callback){
+  const db=await picDb();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction("media",mode), request=callback(tx.objectStore("media"));
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onabort=()=>reject(tx.error||Error("无法保存封面"));
+    });
+  }finally{db.close();}
+}
+async function photoRead(key=S.coverKey){
+  if(key===null)return "";
+  return Data.cover(await photoOperation("readonly",o=>o.get(key)));
+}
+async function updateCover(photo,snapshot=null,confirm=()=>true){
+  if(blocked)throw Error("目前不能保存，请刷新或先导出原始数据。");
+  if(mediaBusy)throw Error("正在处理封面");
+  mediaBusy=true;
+  const nextKey=photo?"cover:v2:"+uuid():null;
+  const remove=key=>photoOperation("readwrite",o=>o.delete(key)).catch(()=>{});
+  let staged=false;
+  try{
+    if(nextKey){await photoOperation("readwrite",o=>o.put(photo,nextKey));staged=true;}
+    if(!confirm())return false;
+    const previous=S.coverKey;
+    storeState({...(snapshot||S),coverKey:nextKey});
+    cover=photo;
+    staged=false;
+    if(previous&&previous!=="cover")void remove(previous);
+    return true;
+  }finally{
+    if(staged)await remove(nextKey);
+    mediaBusy=false;
+  }
+}
+function imageFrom(src){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.onload=()=>resolve(img);
+    img.onerror=()=>reject(Error("无法读取封面图片"));
+    img.src=src;
+  });
+}
+async function setPhoto(file){
+  if(!file)return;
+  if(file.size>25*1024*1024){toast("请选择 25 MB 以内的图片。");return;}
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await imageFrom(url),ratio=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    await updateCover(Data.cover(canvas.toDataURL("image/jpeg",.85)));
+    closeModal();
+    render();
+    toast("封面已保存在本机");
+  }catch(e){toast(e.message||"封面保存失败");}
+  finally{URL.revokeObjectURL(url);}
+}
+async function exportData(){
+  if(raw!==null){download(raw,"チョウの体重管理_原始数据.json","application/json");return;}
+  const state={...clone(S),coverKey:null};
+  let photo;
+  try{photo=await photoRead(S.coverKey);}
+  catch(e){if(S.coverKey!=="cover"||cover)throw Error("封面读取失败，请刷新后重试。");photo="";}
+  const payload={app:"chou-weight",version:VERSION,exportedAt:new Date().toISOString(),state,cover:photo};
+  download(JSON.stringify(payload,null,2),"チョウの体重管理_备份_"+Core.japanDay()+".json","application/json");
+  toast("备份已生成，请保存到文件");
+}
+async function importFile(file){
+  if(!file)return;
+  try{
+    if(file.size>25*1024*1024)throw Error("请选择 25 MB 以内的备份。");
+    const payload=JSON.parse(await file.text());
+    if(payload?.app!=="chou-weight")throw Error("请选择此 App 的备份文件。");
+    const state=Data.migrate(payload.state,initialFoods),photo=Data.cover(payload.cover);
+    if(photo)await imageFrom(photo);
+    modal("确认导入备份",`<p>备份含 ${state.entries.length} 条饮食、${state.weights.length} 条体重、${state.workouts.length} 条运动记录。</p>
+      <p>导入将替换本机记录。可先导出当前备份。</p>${btn("先导出当前备份","export","","plain full")}${btn("确认替换并导入","import-confirm","","primary full")}`,
+      {restore:{state,photo}});
+  }catch(e){toast(e instanceof SyntaxError?"备份文件不是有效的 JSON":e.message||"备份读取失败");}
+}
+async function confirmImport(button){
+  const active=context;
+  if(!active.restore||button.disabled)return;
+  button.disabled=true;
+  try{
+    if(await updateCover(active.restore.photo,active.restore.state,()=>context===active)){
+      closeModal();render();toast("备份已恢复");
+    }
+  }catch(e){toast(e.name==="QuotaExceededError"?"本机空间不足，原有记录已保留。":e.message||"导入未完成，原有记录已保留。");}
+  finally{button.disabled=false;}
+}
+
+
+function foodList(query,act,group="",priority=false){
+  const found=Data.search(S.foods,query).filter(f=>!group||(f.category||"其他")===group);
+  if(!found.length)return '<p class="hint">未找到匹配食品。</p>';
+  const recent=priority&&!query.trim()&&!group
+    ? [...new Set(S.entries.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>e.food.id))].slice(0,6)
+    : [];
+  const favorites=priority&&!query.trim()&&!group ? S.stars.filter(id=>!recent.includes(id)) : [];
+  const groups=[
+    ["最近使用",recent.flatMap(id=>found.filter(f=>f.id===id))],
+    ["已收藏",favorites.flatMap(id=>found.filter(f=>f.id===id))],
+    ["",found.filter(f=>!recent.includes(f.id)&&!favorites.includes(f.id))]
+  ];
+  return groups.map(([label,foods])=>(label&&foods.length?`<h3 class="list-kicker">${label}</h3>`:"")+foods.map(f=>{
+    const starred=S.stars.includes(f.id);
+    return `<div class="food-line">
+      <button type="button" class="food-hit" data-act="${act}" data-val="${esc(f.id)}">
+        <strong>${esc(f.name)}</strong><small>${esc([f.ja,Data.criterion(f),fmt(Core.nutrient(f,f.base).k,1)+" kcal"].filter(Boolean).join(" · "))}</small>
+      </button>
+      ${act==="food-detail"?`<button type="button" class="star" aria-label="${starred?"取消收藏":"收藏"} ${esc(f.name)}" aria-pressed="${starred}" data-act="star-food" data-val="${esc(f.id)}">${starred?"★":"☆"}</button>`:""}
+    </div>`;
+  }).join("")).join("");
+}
+function searchBox(id,listId,action,value="",group="",scroll=true){
+  return `<label class="search-box"><span>搜索食品</span><input id="${id}" type="search" value="${esc(value)}" placeholder="中文或日文，例如 鸡腿 / もも" autocomplete="off" enterkeyhint="search"></label>
+    <div class="${scroll?"search-list":""}" id="${listId}">${foodList(value,action,group,true)}</div>`;
+}
+function libraryView(){
+  return panel("食品库",`<div class="toolbar">${btn("添加自定义食品","food-new","","primary small")}</div>
+    <label class="short-field">类别<select id="foodCategory"><option value="">全部 ${S.foods.length} 项</option>
+    ${Data.groups.map(g=>`<option ${g===ui.category?"selected":""}>${g}</option>`).join("")}</select></label>
+    ${searchBox("librarySearch","libraryHits","food-detail",ui.query,ui.category,false)}`);
+}
+function foodDetail(id){
+  const f=S.foods.find(x=>x.id===id);
+  if(!f)return;
+  const n=Core.nutrient(f,f.base);
+  modal(esc(f.name),`<p>${esc(f.ja||"")}</p><div class="calc-result"><strong>${Data.criterion(f)}</strong>${meta(n)}
+    <p>纤维 ${n.fiber===null?"未知":fmt(n.fiber)+" g"} · 食盐相当量 ${n.salt===null?"未知":fmt(n.salt,2)+" g"}</p>
+    ${f.energyEstimated||f.k===null?'<p class="hint">热量由三大营养素估算。</p>':""}</div>
+    <p class="hint">${esc(f.source||"自定义")}${f.portion?" · 每份 "+fmt(f.portion)+" "+Data.unitLabel(f.unit):""}</p>
+    ${f.url?`<p><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">查看数据来源</a></p>`:""}
+    ${btn("记这项食物","food-log",id,"primary full")}${btn("编辑食品","food-edit",id,"plain full")}`);
+}
+function refreshLibrary(){
+  const results=$("libraryHits");
+  if(results)results.innerHTML=foodList(ui.query,"food-detail",ui.category,true);
+}
+
+function addDialog(meal="",food=null,qty=null,edit=null,favorite=null){
+  const items=favorite?.items || (food?[{food,qty:qty??(food.portion?1:food.base),
+    displayQty:edit?.displayQty??(qty===null&&food.portion?1:undefined),
+    displayUnit:edit?.displayUnit??(qty===null&&food.portion?"份":undefined)}]:[]);
+  const draft=items.map(item=>({key:uuid(),food:clone(item.food),quantity:item.displayQty??item.qty,unit:item.displayUnit??item.food.unit}));
+  const date=edit?.date || (ui.day>Core.japanDay()?Core.japanDay():ui.day);
+  const mealId=meal||edit?.meal||S.meals.find(m=>m.id==="dinner")?.id||S.meals[0].id;
+  modal(edit?"修改饮食记录":"记一餐",`<form id="entryForm">
+    <div class="two-col">${field("日期","date",date,{type:"date",required:true,extra:'max="'+Core.japanDay()+'"'})}${select("餐次","meal",mealOptions(mealId),mealId)}</div>
+    <section id="mealPicker" ${draft.length?"hidden":""}>${searchBox("mealSearch","mealHits","meal-pick")}</section>
+    <div id="mealRowsV2"></div>
+    ${edit?"":btn("继续添加食物","meal-more","","full plain")}
+    <div class="submit-strip"><div id="mealSummary" aria-live="polite"></div>
+      <button class="btn primary full" type="submit">${edit?"保存修改":"确认已吃，保存整餐"}</button></div>
+  </form>`,{draft,editId:edit?.id,saving:false});
+  paintMeal();
+  if(!draft.length)$("mealSearch").focus({preventScroll:true});
+}
+function paintMeal(){
+  $("mealRowsV2").innerHTML=context.draft.map(row=>`
+    <div class="meal-draft" data-draft="${row.key}">
+      <div class="draft-title"><strong>${esc(row.food.name)}</strong>${context.editId?"":btn("移除","meal-remove-food",row.key,"tiny plain")}</div>
+      <div class="two-col">
+        ${field("实际用量","qty",row.quantity,{id:"qty-"+row.key,required:true,min:.0001})}
+        ${select("单位","unit",Data.units(row.food),row.unit)}
+      </div><div class="draft-nutrition"></div>
+    </div>`).join("");
+  refreshMeal();
+}
+function refreshMeal(){
+  const numbers=[];
+  for(const row of context.draft){
+    const output=$("qty-"+row.key).closest("[data-draft]").querySelector(".draft-nutrition");
+    try {
+      const n=Core.nutrient(row.food,Data.quantity(row.food,row.quantity,row.unit,.0001));
+      numbers.push(n);
+      output.innerHTML=meta(n)+(row.food.energyEstimated||row.food.k===null?'<small>热量为估算值</small>':"");
+    }catch{output.textContent="请填写大于 0 的用量";}
+  }
+  $("mealSummary").innerHTML=numbers.length
+    ? `<strong>整餐合计 · ${numbers.length} 项${numbers.length<context.draft.length?"（已填写）":""}</strong>${meta(Core.aggregate(numbers))}`
+    : '<p class="hint">选择食物并填入实际吃的用量。</p>';
+  $("entryForm").querySelector('[type="submit"]').disabled=
+    context.saving||!context.draft.length||numbers.length!==context.draft.length;
+}
+function mealInput(input){
+  if(input.id==="mealSearch"){$("mealHits").innerHTML=foodList(input.value,"meal-pick","",true);return;}
+  const block=input.closest("[data-draft]");
+  const row=block&&context.draft.find(item=>item.key===block.dataset.draft);
+  if(!row)return;
+  if(input.name==="qty")row.quantity=input.value;
+  if(input.name==="unit"&&row.unit!==input.value){
+    try{row.quantity=Number((Data.quantity(row.food,row.quantity,row.unit)/Data.multiplier(row.food,input.value)).toPrecision(12));}
+    catch{ /* Leave empty or invalid input for correction. */ }
+    row.unit=input.value;
+    $("qty-"+row.key).value=row.quantity;
+  }
+  refreshMeal();
+}
+function pickMeal(id){
+  const food=S.foods.find(f=>f.id===id);
+  if(!food)return;
+  const key=uuid();
+  context.draft.push({key,food:clone(food),quantity:food.portion?1:food.base,unit:food.portion?"份":food.unit});
+  $("mealPicker").hidden=true;
+  paintMeal();
+  $("qty-"+key).focus();
+}
+function saveMeal(form){
+  if(!context.draft?.length||context.saving)return;
+  const {editId,draft}=context;
+  const rows=draft.map(item=>{
+    const qty=Data.quantity(item.food,item.quantity,item.unit,.0001);
+    return {...makeEntry(item.food,qty,form.date,form.meal,editId||item.key),
+      displayQty:Number(item.quantity),displayUnit:item.unit};
+  });
+  context.saving=true;
+  refreshMeal();
+  const saved=save(state=>{
+    if(editId)state.entries=state.entries.map(x=>x.id===editId?rows[0]:x);
+    else {
+      const ids=new Set(state.entries.map(x=>x.id));
+      if(rows.some(x=>ids.has(x.id)))throw Error("这顿饭已经保存。");
+      state.entries.push(...rows);
+    }
+  });
+  if(saved){ui.day=form.date;closeModal();render();toast(editId?"已更新饮食记录":"整餐已保存");}
+  else {context.saving=false;refreshMeal();}
+}
+
+function macroDetail(key){
+  if(!goal()){goalDialog();return;}
+  const n=Core.aggregate(entries())[key],t=goal()[key],remaining=t-n;
+  const foods=entries().filter(e=>e.nutrients[key]>0).sort((a,b)=>b.nutrients[key]-a.nutrients[key]);
+  modal(labels[key]+"明细",`<div class="calc-result">
+    <strong>${remaining<0?"超出":"剩余"} ${fmt(Math.abs(remaining))} g</strong><p>已吃 ${fmt(n)} / ${fmt(t)} g</p></div>
+    ${remaining>0?btn("按剩余"+labels[key]+"换算","macro-target",key,"primary full"):""}
+    ${foods.length?foods.map(e=>`<p>${esc(e.food.name)} · ${fmt(e.nutrients[key])} g</p>`).join(""):'<p>尚未记录对应摄入。</p>'}`);
+}
+function foodView(){
+  const config=ui.calcFood||{};
+  const food=S.foods.find(x=>x.id===(config.id||"oats"))||S.foods[0];
+  return panel("食材与燕麦换算",`<form id="foodCalc">
+    <input type="hidden" name="food" value="${esc(food.id)}">
+    <div class="draft-title"><strong id="calcFoodName">${esc(food.name)}</strong>${btn("更换食材","calc-picker","","small plain")}</div>
+    <div id="calcPicker" hidden>${searchBox("calcSearch","calcHits","calc-pick")}</div>
+    ${select("换算方向","mode",[["weight","按食物用量算营养"],["p","达到多少克蛋白质"],["c","达到多少克碳水"],["f","达到多少克脂肪"]],config.mode||"weight")}
+    <div class="two-col">
+      ${field("输入数值","value",config.value??food.base,{required:true})}
+      <div id="calcUnit">${select("食物单位","unit",Data.units(food),food.unit)}</div>
+    </div>
+    <div class="calc-result" id="foodResult" aria-live="polite"></div>
+    ${btn("以此用量准备记录","tool-record","","primary full")}
+    <p class="hint">煮燕麦按干料营养计算。若按熟重分装，将食材和成品总重填入「整锅备餐」。</p>
+  </form>`);
+}
+function foodCalc(){
+  const f=$("foodCalc");
+  if(!f)return;
+  currentToolFood=null;
+  const {food:id,mode,value,unit}=Object.fromEntries(new FormData(f));
+  const food=S.foods.find(x=>x.id===id);
+  f.elements.value.closest("label").querySelector("span").textContent=mode==="weight"?"食物用量":labels[mode]+"目标（g）";
+  try{
+    if(mode!=="weight"&&!(food[mode]>0))throw Error("此食物的"+labels[mode]+"含量为 0。");
+    const qty=mode==="weight"?Data.quantity(food,value,unit):Core.num(Core.num(value,0,20000)*food.base/food[mode],0,100000);
+    const n=Core.nutrient(food,qty);
+    currentToolFood=food;
+    currentToolQty=qty;
+    $("foodResult").innerHTML=`<div class="result-amount">${fmt(qty/Data.multiplier(food,unit))}<small> ${Data.unitLabel(unit)}</small></div>${meta(n)}
+      <p class="hint">${esc(food.source||"自定义食品")}${food.energyEstimated||food.k===null?" · 热量为估算":""}</p>`;
+  }catch(error){$("foodResult").textContent=error.message;}
+}
+function setCalcFood(id){
+  const food=S.foods.find(x=>x.id===id),form=$("foodCalc");
+  if(!food||!form)return;
+  form.elements.food.value=id;
+  $("calcFoodName").textContent=food.name;
+  $("calcUnit").innerHTML=select("食物单位","unit",Data.units(food),food.unit);
+  $("calcPicker").hidden=true;
+  ui.calcFood={...ui.calcFood,id};
+  foodCalc();
+}
+
+
+function openTool(tool,config=null){
+  ui.tool=tool;
+  ui.calcFood=config;
+  if(["carb","metabolic"].includes(tool)){
+    ui.settingsTool=tool;
+    go("me");
+  }else{
+    ui.diet="tools";
+    go("diet");
+  }
+}
+function go(tab){
+  ui.tab=tab;
+  render();
+  window.scrollTo({top:0,behavior:"instant"});
+}
+function workoutRows(day){
+  return S.workouts.filter(x=>x.date===day);
+}
+function workoutForm(record=null){
+  const date=record?.date || (ui.day>Core.japanDay()?Core.japanDay():ui.day);
+  modal(record?"修改运动":"记运动",`<form id="workoutForm">
+    <div class="two-col">
+      ${field("日期","date",date,{type:"date",required:true,extra:'max="'+Core.japanDay()+'"'})}
+      ${select("运动类型","type",Object.entries(Exercise.names),record?.type||"run")}
+      ${field("时长（分钟）","minutes",record?.minutes??"",{min:.1,max:1440,required:true})}
+      <div id="workoutDistance">${field("距离（km，可空）","distance",record?.distance??"",{min:.001,max:500})}</div>
+    </div>
+    <div id="workoutIntensity"></div>
+    <div id="workoutPart">${field("训练部位（可空）","part",record?.part??"",{type:"text",extra:'maxlength="50"',placeholder:"例如 腿、背、全身"})}</div>
+    ${select("主动消耗来源","mode",Object.entries(Exercise.modes),record?.mode||"none")}
+    <div id="workoutManual" hidden>
+      <div class="two-col">
+        ${field("该次主动消耗（kcal）","kcal",record?.mode==="manual"?record.kcal:"")}
+        ${select("手填数值来源","manualSource",[["other","其他设备或手填"],["watch","Apple Watch 主动卡路里"]],record?.manualSource||"other")}
+      </div>
+      <p class="hint">填写该次训练的主动消耗。训练总消耗、全天消耗的口径不同。</p>
+    </div>
+    <div id="workoutMet" hidden>
+      ${record?.calculation?select("体重来源","reweight",[["no","保留原估算使用的体重"],["yes","重新匹配训练日期"]],"no"):""}
+      ${field("手动指定体重（kg，可空）","kg","",{min:20,max:400})}
+      <p class="hint">默认匹配训练当天或之前最近的称重。跑步、步行和骑行按平路估算。</p>
+    </div>
+    ${field("备注（可空）","note",record?.note??"",{type:"text",extra:'maxlength="250"'})}
+    <div class="calc-result" id="workoutResult" aria-live="polite"></div>
+    <button class="btn primary full" type="submit">保存运动</button>
+    ${record?btn("删除这条运动","workout-delete-ask",record.id,"danger plain full"):""}
+  </form>`,{workout:record,id:record?.id||uuid()});
+  updateWorkout(true);
+}
+function updateWorkout(typeChanged=false){
+  const form=$("workoutForm");
+  if(!form)return;
+  const type=form.elements.type.value;
+  if(typeChanged){
+    const previous=form.elements.intensity?.value||context.workout?.intensity||"";
+    const options=Exercise.intensity[type];
+    $("workoutIntensity").innerHTML=options?select(type==="strength"?"训练形式或强度（可空）":"强度（未填距离时用于估算）",
+      "intensity",[["","未选择"],...options.map(row=>row.slice(0,2))],previous):"";
+    const met=form.elements.mode.querySelector('[value="met"]');
+    met.disabled=!Object.hasOwn(Exercise.source,type);
+    if(met.disabled&&form.elements.mode.value==="met")form.elements.mode.value="none";
+  }
+  const v=Object.fromEntries(new FormData(form));
+  $("workoutDistance").hidden=!Exercise.speeds[type];
+  $("workoutPart").hidden=type!=="strength";
+  $("workoutManual").hidden=v.mode!=="manual";
+  $("workoutMet").hidden=v.mode!=="met";
+  const box=$("workoutResult");
+  if(!v.minutes){box.textContent="填入时长后显示训练摘要。";return;}
+  const safe=Exercise.speeds[type]&&Number(v.distance)>0&&Number(v.minutes)>0;
+  const pace=safe?(type==="bike"?fmt(v.distance*60/v.minutes)+" km/h":Exercise.pace(Number(v.distance),Number(v.minutes))+"/km"):"";
+  const head=pace?`<p><strong>${pace}</strong></p>`:"";
+  try{
+    const row=Exercise.make(v,S,context.id,context.workout);
+    const c=row.calculation;
+    box.innerHTML=head+(row.kcal===null?"主动消耗未记录":`<strong>主动消耗 ${c?"约 ":""}${fmt(row.kcal,0)} kcal</strong>`)+
+      (c?`<p class="hint">${c.met} MET · ${fmt(c.kg)} kg · ${esc(c.weightSource)}${c.approximate?" · 匹配最接近的速度档位":""}</p>
+      <a href="${Exercise.source[row.type]}" target="_blank" rel="noopener noreferrer">2024 成人活动 MET 表 · ${c.code}</a>`:"");
+  }catch(e){box.innerHTML=head+`<p>${esc(e.message)}</p>`;}
+}
+function saveWorkout(v){
+  if(!context.id||context.saving)return;
+  const row=Exercise.make(v,S,context.id,context.workout);
+  context.saving=true;
+  const saved=save(d=>{
+    const index=d.workouts.findIndex(x=>x.id===row.id);
+    if(index<0)d.workouts.push(row);else d.workouts[index]=row;
+  },false);
+  if(saved){ui.day=row.date;closeModal();render();toast("运动已保存");}
+  else context.saving=false;
+}
+function exerciseEnergy(sum){
+  return sum.known?(sum.estimates?"约 ":"")+fmt(sum.manual+sum.estimated,0)+" kcal":"—";
+}
+function exerciseBreakdown(sum){
+  return (sum.estimates?"MET 估算 "+fmt(sum.estimated,0)+" kcal · ":"")+
+    (sum.known>sum.estimates?"手填 "+fmt(sum.manual,0)+" kcal · ":"")+sum.missing+" 条未记录消耗";
+}
+function exerciseRow(row,dated=false){
+  const pace=row.type==="run"?Exercise.pace(row.distance,row.minutes):null;
+  const sub=[dated?row.date:"",fmt(row.minutes)+" 分钟",row.distance!==null?fmt(row.distance,2)+" km":"",pace?pace+"/km":"",row.part].filter(Boolean);
+  const source=row.mode==="met"?"MET 估算":row.mode==="manual"?(row.manualSource==="watch"?"Apple Watch 手填":"手填"):"未记录消耗";
+  return `<article class="exercise-row">
+    <div class="grow"><strong>${Exercise.names[row.type]}</strong><p>${esc(sub.join(" · "))}</p>${row.note?`<p>${esc(row.note)}</p>`:""}</div>
+    <div class="exercise-right"><strong>${row.kcal===null?"—":(row.mode==="met"?"约 ":"")+fmt(row.kcal,0)+" kcal"}</strong>
+    <small>${source}</small>${btn("修改","workout-edit",row.id,"tiny plain")}</div>
+  </article>`;
+}
+function renderExercise(){
+  const day=workoutRows(ui.day);
+  const recent=S.workouts.filter(x=>x.date!==ui.day).slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,15);
+  const total=Exercise.stats(day);
+  return `<div class="page-head"><div><h1>运动</h1><p>通过顶部日期查看当天训练。</p></div>${btn("记运动","workout-add","","primary")}</div>
+  ${panel(ui.day===Core.japanDay()?"今日运动":ui.day+" 的运动",day.length?`
+    <div class="inline-summary"><span>当日主动消耗</span><strong>${exerciseEnergy(total)}</strong></div>
+    <p class="hint">${exerciseBreakdown(total)}</p>${day.map(x=>exerciseRow(x)).join("")}`:empty("当天未记录运动"))}
+  ${panel("最近运动",recent.length?recent.map(x=>exerciseRow(x,true)).join(""):empty("没有其他日期的运动记录"))}`;
+}
+function workoutWeek(){
+  const [from,to]=Exercise.week(Core.shiftDay(Core.japanDay(),-7*ui.week));
+  const rows=S.workouts.filter(x=>x.date>=from&&x.date<=to);
+  const s=Exercise.stats(rows);
+  return panel("每周运动",`<div class="week-switch">
+    ${btn("上一周","week-prev","","plain small")}<strong>${from.slice(5)} – ${to.slice(5)}</strong>
+    <button type="button" class="btn plain small" data-act="week-next" ${ui.week?"":"disabled"}>下一周</button></div>
+    <div class="two-col week-stats">
+      <div><small>力量训练</small><strong>${s.strength?s.strength+" 次":"未记录"}</strong><span>${s.strength?fmt(s.strengthMin)+" 分钟":"—"}</span></div>
+      <div><small>跑步</small><strong>${s.run?s.run+" 次":"未记录"}</strong><span>${s.run?fmt(s.runMin)+" 分钟":"—"}</span>
+        ${s.run?`<span>${s.km===null?"未记录距离":fmt(s.km,2)+" km"+(s.noDistance?"（已知）":"")}</span>`:""}</div>
+    </div>
+    ${rows.length?`<p><strong>主动消耗 ${exerciseEnergy(s)}</strong></p><p class="hint">${exerciseBreakdown(s)}${s.noDistance?" · "+s.noDistance+" 条跑步未记录距离":""}</p>`:"<p class='hint'>本周未记录运动。</p>"}`);
+}
+function dashboardNutrition(){
+  const t=goal(),n=Core.aggregate(entries());
+  const delta=t?t.k-n.k:null;
+  const percent=t?Math.round(n.k/t.k*100):0;
+  return `<section class="card dashboard">
+    <div class="dash-title"><h1>${ui.day===Core.japanDay()?"今日营养":"当日营养"}</h1>${btn(t?"调整目标":"设定目标","goal","","small")}</div>
+    <div class="dash-energy">
+      <div><span>${delta===null?"已记录热量":delta<0?"超出热量":"剩余热量"}</span>
+        <strong class="dash-amount">${fmt(delta===null?n.k:Math.abs(delta),0)} <small>kcal</small></strong>
+        <p>${entries().length?"已吃 "+fmt(n.k,0):"饮食未记录"} / ${t?fmt(t.k,0)+" kcal":"未设目标"}</p></div>
+      <div class="dash-ring" style="--percentage:${Math.min(100,percent)}%" aria-label="热量进度 ${t?percent+'%':'未设目标'}">
+        <div><b>${t?percent+"%":"—"}</b><small>热量进度</small></div></div>
+    </div>
+    <div class="dash-macros">${["p","f","c"].map(k=>{
+      const d=t?t[k]-n[k]:null, progress=t?.[k]>0?Math.min(n[k]/t[k]*100,100):0;
+      return `<button type="button" class="dash-macro ${k}" data-act="macro" data-val="${k}">
+        <span><i></i>${labels[k]}</span>
+        <div><b>${fmt(n[k])}</b> / ${fmt(t?.[k])} g</div>
+        <span class="bar-track"><span style="width:${progress}%"></span></span>
+        <small>${d===null?"未设目标":(d<0?"超出 ":"剩余 ")+fmt(Math.abs(d))+" g"}</small>
+      </button>`;
+    }).join("")}</div>
+  </section>`;
+}
+function dashboardExercise(){
+  const rows=workoutRows(ui.day),sum=Exercise.stats(rows);
+  return `<section class="card exercise-home"><div><h2>运动</h2><p>${rows.length?[...new Set(rows.map(r=>Exercise.names[r.type]))].join("、")+" · "+rows.length+" 次":"未记录运动"}</p></div>
+    <div><strong>${exerciseEnergy(sum)}</strong><small>${sum.missing?sum.missing+" 条消耗未知":"主动消耗"}</small></div></section>`;
+}
+function dietTop(){
+  return `<div class="page-head"><h1>饮食</h1>${btn("记饮食","add","","primary")}</div>
+    <div class="diet-nav" aria-label="饮食功能">${[["log","饮食记录"],["library","食品库"],["tools","备餐与换算"]].map(([id,t])=>`<button type="button" data-act="diet-pane" data-val="${id}" aria-pressed="${ui.diet===id}">${t}</button>`).join("")}</div>`;
+}
+function renderDiet(){
+  return dietTop()+({log:renderDietLog,library:libraryView,tools:renderTools}[ui.diet]||renderDietLog)();
+}
+
 const iconPaths={
+workout:'<path d="M2 12h5l3-6 4 12 3-6h5"/>',
+
 today:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
 diet:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v8h4M20 3v18"/>',
 tools:'<rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h1m6 0h1M8 17h1m6 0h1"/>',
@@ -191,41 +1817,29 @@ function entries(){return Core.dayEntries(S,ui.day);}
 function mealName(id){return S.meals.find(m=>m.id===id)?.name||S.entries.find(e=>e.meal===id)?.mealName||"其他餐次";}
 function currentWeight(){return [...S.weights].filter(x=>x.date<=Core.japanDay()).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)?.w??S.profile.w;}
 function daily(){return S.daily[ui.day]||{};}
-function actionCard(title,text,i,act,val){return '<button class="action-card" data-act="'+act+'" data-val="'+esc(val||"")+'"><span class="action-icon">'+icon(i)+'</span><span><strong>'+title+'</strong><small>'+text+'</small></span></button>';}
-function macroBar(k,n,t){
- const v=n[k],target=t?.[k],diff=target===undefined?null:target-v,over=diff!==null&&diff<0;
- return '<button class="macro-line '+k+'" data-act="macro" data-val="'+k+'"><span class="macro-label"><span><i></i>'+labels[k]+'</span><strong>'+fmt(v)+' <small>/ '+fmt(target)+' g</small></strong></span><span class="bar-track"><span style="width:'+Math.min(100,target>0?v/target*100:0)+'%"></span></span><span class="macro-foot">'+(diff===null?"设置目标后查看剩余":(over?"超出 ":"还剩 ")+fmt(Math.abs(diff))+" g")+'</span></button>';
-}
 function renderToday(){
- const list=entries(),n=Core.aggregate(list),t=goal(),rem=t?t.k-n.k:null,percent=t?Math.min(100,n.k/t.k*100):0;
- const days=Object.keys(S.daily).filter(d=>d<=Core.japanDay()).length;
- const progress=S.weights.length?[...S.weights].sort((a,b)=>a.date.localeCompare(b.date)).at(-1):null;
- return '<section class="hero '+(cover?"with-photo":"")+'"><img id="heroPhoto" '+(cover?'src="'+cover+'"':"hidden")+' alt="自定义封面" style="object-position:center '+S.coverPosition+'%"><div class="hero-shade"></div><div class="hero-content"><div class="eyebrow">NUTRITION & BODY</div><h1>チョウの体重管理</h1><p>营养 · 备餐 · 体重</p><div class="hero-bottom"><span>'+esc(t?stages[t.stage]||"自定义方案":"从今天开始，记录自己的节奏")+'</span>'+btn(icon("photo")+(cover?"更换封面":"设置封面"),"cover","","glass")+'</div></div></section>'+
- (!t?'<div class="notice"><div><strong>先设置你的营养目标</strong><p>热量和P/F/C由你决定；已有历史方案可作为模板。</p></div>'+btn("设置目标","goal","","primary")+'</div>':"")+
- '<section class="card energy"><div><div class="eyebrow muted">'+(rem!==null?(rem<0?"今日已超出":"今日剩余热量"):"今日已记录")+'</div><div class="energy-number">'+fmt(rem===null?n.k:Math.abs(rem),0)+'<small>kcal</small></div><p>已记录 '+fmt(n.k,0)+' / 目标 '+fmt(t?.k,0)+' kcal</p>'+btn("调整目标","goal","","small plain")+'</div><div class="ring" style="--progress:'+percent+'%"><div><strong>'+list.length+'</strong><span>条饮食记录</span></div></div></section>'+
- panel("三大营养素",["p","f","c"].map(k=>macroBar(k,n,t)).join("")+'<p class="hint">P 蛋白质 · F 脂肪 · C 总碳水。'+(!list.length?"尚未记录，统计为0不代表尚未进食。":"点击查看来源与食材换算。")+'</p>')+
- '<div class="quick-grid">'+actionCard("记一餐","保存实际摄入","plus","add")+actionCard("算米饭","碳水与生熟换算","rice","tool","rice")+actionCard("算燕麦","份量与营养换算","leaf","tool","food")+actionCard("记体重",progress?progress.w+" kg · "+progress.date:"开始积累自己的趋势","scale","weight")+'</div>'+
- panel("今天的安排",'<div class="row wrap">'+select("活动类型","dayType",[["rest","休息"],["strength","力量训练"],["run","跑步"],["both","力量＋跑步"]],daily().type||"rest",{id:"dayType"})+'<div class="grow"><span class="muted">只做分类，不自动追加运动热量</span></div></div><div class="meal-overview">'+S.meals.map(m=>{const total=Core.aggregate(list.filter(e=>e.meal===m.id));return '<button class="meal-overview-row" data-act="add" data-val="'+esc(m.id)+'"><span>'+esc(m.name)+'<small>计划 '+fmt(t?t.k*m.ratio/100:null,0)+' kcal · '+m.ratio+'%</small></span><strong>'+fmt(total.k,0)+'<small> kcal 已记录</small></strong></button>';}).join("")+'</div>'+btn("调整餐次与比例","meals","","plain full"))+
+ const list=entries(),n=Core.aggregate(list),t=goal();
+ return dashboardNutrition()+
+ '<div class="quick-three">'+btn(icon("diet")+"记饮食","add","","primary")+btn(icon("workout")+"记运动","workout-add")+btn(icon("rice")+"算米饭","tool","rice")+'</div>'+
+ dashboardExercise()+
+ panel("当天的安排",'<div class="row wrap">'+select("活动类型","dayType",[["rest","休息"],["strength","力量训练"],["run","跑步"],["both","力量＋跑步"]],daily().type||"rest",{id:"dayType"})+'<div class="grow"><span class="muted">用于计划，完成的活动请记入「运动」</span></div></div><div class="meal-overview">'+S.meals.map(m=>{const total=Core.aggregate(list.filter(e=>e.meal===m.id));return '<button class="meal-overview-row" data-act="add" data-val="'+esc(m.id)+'"><span>'+esc(m.name)+'<small>计划 '+fmt(t?t.k*m.ratio/100:null,0)+' kcal · '+m.ratio+'%</small></span><strong>'+fmt(total.k,0)+'<small> kcal 已记录</small></strong></button>';}).join("")+'</div>'+btn("调整餐次与比例","meals","","plain full"))+
  '<div class="two-col">'+panel("纤维与食盐",'<p>膳食纤维 <strong>'+fmt(n.fiber)+' g</strong>'+(n.unknown.fiber?' <small>仅已知部分</small>':"")+'</p><p>食盐相当量 <strong>'+fmt(n.salt,2)+' g</strong>'+(n.unknown.salt?' <small>仅已知部分</small>':"")+'</p>')+panel("日常记录",'<p>饮水 <strong>'+fmt(daily().water,0)+' ml</strong></p><p>睡眠 <strong>'+fmt(daily().sleep)+' 小时</strong></p>'+btn("填写记录","daily","","small plain"))+'</div>';
 }
-function recordRow(e){return '<div class="record-row"><div class="grow"><strong>'+esc(e.name)+'</strong><p>'+fmt(e.qty)+' '+esc(e.unit)+(e.food.estimated?" · 估算份量":"")+'</p>'+meta(e.nutrients)+'</div><div class="record-actions">'+btn("修改","edit",e.id,"tiny plain")+btn("删除","delete",e.id,"tiny plain danger")+'</div></div>';}
-function renderDiet(){
+function recordRow(e){return '<div class="record-row"><div class="grow"><strong>'+esc(e.name)+'</strong><p>'+fmt(e.displayQty??e.qty,3)+' '+esc(Data.unitLabel(e.displayUnit??e.unit))+(e.food.estimated?" · 估算份量":"")+'</p>'+meta(e.nutrients)+'</div><div class="record-actions">'+btn("修改","edit",e.id,"tiny plain")+btn("删除","delete",e.id,"tiny plain danger")+'</div></div>';}
+function renderDietLog(){
  const list=entries(),t=goal(),allMeals=[...S.meals];[...new Set(list.map(e=>e.meal))].filter(id=>!allMeals.some(m=>m.id===id)).forEach(id=>allMeals.push({id,name:mealName(id),ratio:0}));
- return '<div class="page-head"><div><span class="eyebrow muted">FOOD DIARY</span><h1>饮食与备餐</h1><p>计划份量与实际摄入分开保存。</p></div>'+btn(icon("plus")+"记一餐","add","","primary")+'</div>'+
- '<div class="toolbar">'+btn("复制昨天的饮食","copy","","plain")+btn("餐次分配","meals","","plain")+btn("常吃组合","favorites","","plain")+btn("整锅备餐","tool","prep","plain")+'</div>'+
+ return '<div class="toolbar">'+btn("复制昨天的饮食","copy","","plain")+btn("餐次分配","meals","","plain")+btn("常吃组合","favorites","","plain")+btn("整锅备餐","tool","prep","plain")+'</div>'+
  (t?'<div class="distribution" aria-label="各餐计划热量占比">'+S.meals.map((m,i)=>'<span style="flex:'+m.ratio+';background:var(--meal'+i%4+')" title="'+esc(m.name)+' '+m.ratio+'%"></span>').join("")+'</div>':"")+
- allMeals.map(m=>{const a=list.filter(e=>e.meal===m.id),n=Core.aggregate(a);return panel(esc(m.name),'<div class="meal-budget"><span>计划 '+fmt(t?t.k*m.ratio/100:null,0)+' kcal</span><span>已记 '+fmt(n.k,0)+' kcal</span></div>'+(t?'<div class="hint">计划 P '+fmt(t.p*m.ratio/100)+'g · F '+fmt(t.f*m.ratio/100)+'g · C '+fmt(t.c*m.ratio/100)+'g</div>':"")+(a.length?a.map(recordRow).join(""):empty("还没有实际摄入记录"))+'<div class="row">'+btn("添加食物","add",m.id,"small primary")+(a.length?btn("收藏这一餐","favorite-save",m.id,"small plain"):"")+'</div>');}).join("")+
- panel("我的食品",'<p class="hint">通用数据只作参考；实际商品按包装标签建立。牛奶等按g和按ml的标签请分开保存。</p>'+btn(icon("plus")+"添加包装食品","food-new","","primary full")+'<div class="food-grid">'+S.foods.map(f=>'<button class="food-item" data-act="food-edit" data-val="'+esc(f.id)+'"><strong>'+esc(f.name)+'</strong><small>每 '+f.base+esc(f.unit)+' · '+fmt(f.k,0)+' kcal</small><span>P '+fmt(f.p)+' / F '+fmt(f.f)+' / C '+fmt(f.c)+'</span></button>').join("")+'</div>');
+ allMeals.map(m=>{const a=list.filter(e=>e.meal===m.id),n=Core.aggregate(a);return panel(esc(m.name),'<div class="meal-budget"><span>计划 '+fmt(t?t.k*m.ratio/100:null,0)+' kcal</span><span>已记 '+fmt(n.k,0)+' kcal</span></div>'+(t?'<div class="hint">计划 P '+fmt(t.p*m.ratio/100)+'g · F '+fmt(t.f*m.ratio/100)+'g · C '+fmt(t.c*m.ratio/100)+'g</div>':"")+(a.length?a.map(recordRow).join(""):empty("还没有实际摄入记录"))+'<div class="row">'+btn("添加食物","add",m.id,"small primary")+(a.length?btn("收藏这一餐","favorite-save",m.id,"small plain"):"")+'</div>');}).join("");
 }
 function renderTools(){
- const tabs=[["rice","米饭"],["food","食材 / 燕麦"],["metabolic","代谢"],["carb","营养对照"],["prep","整锅备餐"]];
- return '<div class="page-head"><div><span class="eyebrow muted">CALCULATORS</span><h1>把目标变成份量</h1><p>计算完成后，自行确认是否记为实际摄入。</p></div></div><div class="tool-tabs" role="tablist">'+tabs.map(([id,t])=>'<button role="tab" aria-selected="'+(ui.tool===id)+'" data-act="tool" data-val="'+id+'" class="'+(ui.tool===id?"active":"")+'">'+t+'</button>').join("")+'</div>'+({rice:riceView,food:foodView,metabolic:metabolicView,carb:carbView,prep:prepView}[ui.tool]||riceView)();
+ const tabs=[["rice","米饭"],["food","食材 / 燕麦"],["prep","整锅备餐"]];
+ return '<div class="toolbar" aria-label="备餐与换算">'+
+   tabs.map(([id,title])=>btn(title,"tool",id,id===ui.tool?"small primary":"small plain")).join("")+
+   '</div>'+({rice:riceView,food:foodView,prep:prepView}[ui.tool]||riceView)();
 }
 function riceView(){
  return panel("米饭计算器",'<form id="riceCalc">'+select("输入什么？","mode",[["carb","目标碳水（g）"],["raw","生米重量（g）"],["cooked","熟米饭重量（g）"]],"carb")+field("输入数值","value",60,{required:true})+'<div id="cookedFields" hidden>'+select("熟饭的营养依据","basis",[["table","熟饭营养表 / 包装"],["batch","本锅生米与熟饭实测"]],"table")+field("每100g熟饭的总碳水（g）","density",S.rice.density)+'<div id="batchRice" hidden><div class="two-col">'+field("整锅生米（g）","batchDry",150)+field("整锅熟饭实测（g）","batchCooked",315)+'</div><p class="hint">以生米营养按整锅熟饭重量分摊；未计淘米和烹饪损失。</p></div></div><details><summary>加水、出饭率与辅助单位</summary><div class="two-col">'+field("米 : 总水量 = 1 :","ratio",S.rice.ratio)+field("预计熟饭 / 生米重量","yield",S.rice.yield)+field("1合生米约（g）","go",S.rice.go)+'</div><p class="hint">总水量包含淘米后残留水，若按此重量比例加水，不要再按刻度额外补一遍。出饭率是独立估算参数，称量整锅熟饭可校准。</p></details></form><div id="riceResult" class="calc-result" aria-live="polite"></div>'+btn("以此份量记为一餐","tool-record","","primary full")+btn("保存这组换算参数","rice-settings","","plain full")+'<p class="hint">熟饭营养表与本锅标定是两种不同依据。修改碳水浓度只修改碳水；其他成分仍按熟饭表，包装有完整信息时请建立独立食品。</p>');
-}
-function foodView(){
- return panel("食材与燕麦换算",'<form id="foodCalc">'+select("选择食材","food",foodOptions(),"oats")+select("换算方向","mode",[["weight","输入食材重量 / 份数"],["c","达到多少克碳水"],["p","达到多少克蛋白质"],["f","达到多少克脂肪"]],"weight")+field("输入数值（按所选单位）","value",100,{required:true})+'</form><div id="foodResult" class="calc-result" aria-live="polite"></div>'+btn("确认实际份量并记录","tool-record","","primary full")+'<p class="hint">干燕麦加水后总营养按干料计算。若按煮熟后的重量分装，请使用“整锅备餐”，填写全部干料和最终熟重。</p>');
 }
 function metabolicView(){
  const p=S.profile;let result="";try{const r=Core.rmr(p);result='<div class="stat-grid"><div><span>静息代谢估算</span><strong>'+fmt(r.rest,0)+'</strong><small>kcal / 日</small></div><div><span>维持热量估算</span><strong>'+fmt(r.tdee,0)+'</strong><small>kcal / 日</small></div></div>'+btn("以维持热量为起点调整目标","metabolic-goal",Math.round(r.tdee),"primary full");}catch{result=empty("填写完整资料后显示估算结果");}
@@ -256,40 +1870,42 @@ function renderTrend(){
  return '<div class="page-head"><div><span class="eyebrow muted">YOUR PROGRESS</span><h1>看长期的变化</h1><p>体重波动与营养摄入一起看。</p></div>'+btn(icon("plus")+"记体重","weight","","primary")+'</div>'+
  '<div class="summary-grid">'+panel("最近体重",'<div class="big">'+fmt(last?.w)+'<small> kg</small></div><p class="hint">'+esc(last?.date||"尚未记录")+'</p>')+panel("近7日平均",'<div class="big">'+fmt(avg?.value)+'<small> kg</small></div><p class="hint">'+(avg?"包含 "+avg.count+" 次称重":"等待称重记录")+'</p>')+panel("与前7日相比",'<div class="big">'+(avg&&prev?(avg.value-prev.value>0?"+":"")+fmt(avg.value-prev.value):"—")+'<small> kg</small></div><p class="hint">比较两个自然周窗口</p>')+'</div>'+
  (S.profile.goalWeight?panel("阶段目标",'<p>目标体重 <strong>'+fmt(S.profile.goalWeight)+' kg</strong> · 距最近记录 '+fmt(last?Math.abs(last.w-S.profile.goalWeight):null)+' kg</p><p class="hint">可在“我的”中调整阶段目标。</p>'):"")+panel("体重趋势",'<div class="toolbar">'+[30,90].map(n=>btn("近"+n+"天","trend-range",n,ui.trend===n?"small primary":"small plain")).join("")+'</div>'+chart())+
- panel("近7日饮食记录",'<p>有记录日期的日均热量 <strong>'+fmt(avgK,0)+' kcal</strong></p><p class="hint">只计算有记录的 '+recent.length+' 天，漏记可能造成偏差。</p>'+(recent.length?'<div class="intake-bars">'+recent.map(d=>{const n=Core.aggregate(Core.dayEntries(S,d)),t=Core.targetFor(S,d);return '<div><span>'+d.slice(5)+'</span><div class="bar-track"><span style="width:'+Math.min(100,n.k/(t?.k||3000)*100)+'%"></span></div><strong>'+fmt(n.k,0)+'</strong></div>';}).join("")+'</div>':empty("记录饮食后显示每日比较")))+
+ workoutWeek()+panel("近7日饮食记录",'<p>有记录日期的日均热量 <strong>'+fmt(avgK,0)+' kcal</strong></p><p class="hint">只计算有记录的 '+recent.length+' 天，漏记可能造成偏差。</p>'+(recent.length?'<div class="intake-bars">'+recent.map(d=>{const n=Core.aggregate(Core.dayEntries(S,d)),t=Core.targetFor(S,d);return '<div><span>'+d.slice(5)+'</span><div class="bar-track"><span style="width:'+Math.min(100,n.k/(t?.k||3000)*100)+'%"></span></div><strong>'+fmt(n.k,0)+'</strong></div>';}).join("")+'</div>':empty("记录饮食后显示每日比较")))+
  panel("称重历史",a.length?a.slice(-20).reverse().map(w=>'<button class="weight-row" data-act="weight" data-val="'+w.date+'"><span>'+w.date+(w.waist?' · 腰围 '+fmt(w.waist)+'cm':"")+'</span><strong>'+fmt(w.w)+' kg</strong></button>').join(""):empty("建议在相近条件下记录，便于比较"));
 }
 function profileForm(id){
  const p=S.profile;return '<form id="'+id+'"><div class="two-col">'+field("当前参考体重（kg）","w",p.w??"",{placeholder:"请填写"})+field("身高（cm）","h",p.h??"",{placeholder:"请填写"})+field("年龄（岁）","age",p.age??"",{placeholder:"请填写"})+select("公式采用的性别参数","sex",[["","请选择"],["male","男性参数"],["female","女性参数"]],p.sex)+field("活动系数（自选）","pal",p.pal)+field("阶段目标体重（kg，可空）","goalWeight",p.goalWeight??"")+'</div><p class="hint">资料不完整时，仍可手动设置营养目标。修改参考体重不会自动改写历史目标或新增称重。</p><button class="btn primary full" type="submit">'+(id==="metabolicProfile"?"保存资料并计算":"保存身体资料")+'</button></form>';
 }
 function renderMe(){
+ if(ui.settingsTool)return '<div class="page-head"><h1>我的</h1>'+btn("返回设置","settings","","plain")+'</div>'+
+   (ui.settingsTool==="metabolic"?metabolicView():carbView());
  return '<div class="page-head"><div><span class="eyebrow muted">PERSONAL SETTINGS</span><h1>我的方案与数据</h1><p>自己的参数，自己的节奏。</p></div><span class="version">v'+VERSION+'</span></div>'+
- panel("身体资料",profileForm("profileForm"))+
- panel("阶段与营养目标",'<p>当前阶段：<strong>'+esc(stages[goal()?.stage]||"未设置")+'</strong></p>'+btn("设置阶段 / 热量 / PFC","goal","","primary full")+btn("设置餐次与分配","meals","","plain full")+'<details><summary>目标历史</summary>'+S.goals.slice().reverse().map(g=>'<div class="history-line">'+g.from+" 起 · "+esc(stages[g.target.stage]||"自定义")+meta(g.target)+'</div>').join("")+'</details>')+
+ panel("身体资料",profileForm("profileForm")+btn("静息代谢与维持热量","tool","metabolic","plain full"))+
+ panel("阶段与营养目标",'<p>当前阶段：<strong>'+esc(stages[goal()?.stage]||"未设置")+'</strong></p>'+btn("设置阶段 / 热量 / PFC","goal","","primary full")+btn("设置餐次与分配","meals","","plain full")+btn("营养与碳水对照表","tool","carb","plain full")+'<details><summary>目标历史</summary>'+S.goals.slice().reverse().map(g=>'<div class="history-line">'+g.from+" 起 · "+esc(stages[g.target.stage]||"自定义")+meta(g.target)+'</div>').join("")+'</details>')+
  panel("封面照片",'<p class="hint">选择你提供的照片，保存在本机。照片不会上传到公开网页。</p>'+btn(icon("photo")+"从相册设置封面","cover","","primary full")+'<label class="field"><span>照片垂直位置</span><input id="coverPosition" type="range" min="0" max="100" value="'+S.coverPosition+'"></label>')+
- panel("备份与文件",'<p class="hint">记录保存在当前浏览器 / 桌面App所在设备，暂不跨设备同步。清理网站数据、换浏览器或换手机前请导出。Safari与桌面App之间的数据共享取决于系统，请在主要入口持续记录。</p>'+btn("导出完整备份（含封面）","export","","primary full")+btn("导入备份","import","","plain full")+btn("下载独立HTML文件","download-html","","plain full")+(blocked?btn("导出受保护的原始数据","export-raw","","danger full"):""))+
+ panel("备份与文件",'<p class="hint">记录保存在当前浏览器 / 桌面App所在设备，暂不跨设备同步。清理网站数据、换浏览器或换手机前请导出。Safari与桌面App之间的数据共享取决于系统，请在主要入口持续记录。</p>'+btn("导出完整备份（含封面）","export","","primary full")+btn("导入备份","import","","plain full")+btn("下载独立HTML文件","download-html","","plain full")+(raw!==null?btn("导出受保护的原始数据","export-raw","","danger full"):""))+
  panel("添加到iPhone主屏幕",'<ol class="instructions"><li>用 Safari 打开当前网页。</li><li>点“分享”，选择“添加到主屏幕”。</li><li>名称保留为“チョウの体重管理”，点“添加”。</li></ol><p class="hint">首次联网打开并完成资源缓存后，可离线使用主要功能。离线状态取决于资源是否已成功缓存。</p>'+btn("检查网页更新","update","","plain full")+'<p class="hint" id="cacheStatus">'+("onLine" in navigator&&!navigator.onLine?"当前离线":"联网状态下可检查新版本")+'</p>')+
- panel("数据与计算依据",'<p class="hint">内置米饭、燕麦、鸡蛋和牛奶数据来自日本文部科学省食品成分表（八訂増補2023），食品卡可以查看或编辑来源。实际品牌按包装建立独立食品。</p><p class="hint">营养目标使用4P＋9F＋4C估算热量；饮食记录优先使用标签 / 成分表热量，因此两者可存在差异。总碳水包含膳食纤维，不再重复加一次纤维。</p><p class="hint">未标注的纤维、盐等保存为“未知”。基础计算只处理数值，不能用摄入记录推断营养缺乏或诊断。</p><a class="text-link" href="https://fooddb.mext.go.jp/" target="_blank" rel="noopener">查看日本食品成分数据库</a>');
+ panel("数据与计算依据",'<p class="hint">通用食材来自日本文部科学省。包装食品数据来自厂商官网。可在食品库查看每项来源，实际商品以包装为准。</p><p class="hint">营养目标使用4P＋9F＋4C估算热量；饮食记录优先使用标签 / 成分表热量，因此两者可存在差异。总碳水包含膳食纤维，不再重复加一次纤维。</p><p class="hint">未标注的纤维、盐等保存为“未知”。基础计算只处理数值，不能用摄入记录推断营养缺乏或诊断。</p><a class="text-link" href="https://fooddb.mext.go.jp/" target="_blank" rel="noopener">查看日本食品成分数据库</a>');
 }
 function render(){
- $("view").innerHTML=({today:renderToday,diet:renderDiet,tools:renderTools,trend:renderTrend,me:renderMe}[ui.tab]||renderToday)();
+ $("view").innerHTML=({today:renderToday,diet:renderDiet,workout:renderExercise,trend:renderTrend,me:renderMe}[ui.tab]||renderToday)();
  $("dateInput").value=ui.day;$("dateLabel").textContent=ui.day===Core.japanDay()?"今日":ui.day.slice(5).replace("-"," / ");
  $("storageAlert").hidden=!storageProblem;$("storageAlert").textContent=storageProblem;
  document.querySelectorAll("[data-tab]").forEach(b=>{b.classList.toggle("active",b.dataset.tab===ui.tab);b.setAttribute("aria-current",b.dataset.tab===ui.tab?"page":"false");});
- if(ui.tab==="tools")calcCurrent();
+ const thumb=$("coverThumb");
+ thumb.innerHTML=cover?'<img alt="" src="'+esc(cover)+'" style="object-position:center '+S.coverPosition+'%">':icon("photo");
+ thumb.setAttribute("aria-label",cover?"查看封面":"设置封面");
+ calcCurrent();
 }
 function modal(title,html,ctx={}){
- context=ctx;const d=$("dialog");d.innerHTML='<div class="dialog-head"><h2>'+title+'</h2>'+btn(icon("close"),"close","","icon-btn")+'</div><div class="dialog-body">'+html+'</div>';if(!d.open){if(d.showModal)d.showModal();else d.setAttribute("open","");}
+ context=ctx;
+ const d=$("dialog");
+ d.innerHTML='<div class="dialog-head"><h2 id="dialogTitle">'+title+'</h2><button class="btn icon-btn" type="button" data-act="close" aria-label="关闭弹窗">'+icon("close")+'</button></div>'+
+  '<div id="dialogFeedback" class="dialog-feedback" role="status" hidden></div><div class="dialog-body">'+html+'</div>';
+ d.scrollTop=0;
+ if(!d.open)d.showModal();
 }
-function closeModal(){const d=$("dialog");if(d.close)d.close();else d.removeAttribute("open");context={};}
-function addDialog(meal="",food=null,qty=null,edit=null){
- food=food||S.foods.find(f=>f.id==="rice-cooked")||S.foods[0];if(!food){toast("请先添加食品");return;}
- const original=clone(food),isSpecial=!!edit||food.id==="computed"||food.batchId;
- const options=isSpecial?[["snapshot",edit?"原记录的营养快照":food.name],...foodOptions()]:foodOptions();
- modal(edit?"修改摄入记录":"记录实际摄入",'<form id="entryForm">'+field("记录日期","date",edit?.date||ui.day,{type:"date",required:true,extra:'max="'+Core.japanDay()+'"'})+select("餐次","meal",mealOptions(meal||edit?.meal),meal||edit?.meal||S.meals[0].id)+select("食物 / 包装单位","food",options,isSpecial?"snapshot":food.id)+field("实际吃了多少（所选食品单位）","qty",qty??edit?.qty??food.base,{required:true})+'<div id="entryPreview" class="calc-result"></div><p class="hint">食品营养快照随本条记录保存。之后改食品标签，不会改写这条历史记录。</p><button type="submit" class="btn primary full">确认已吃，保存记录</button></form>',{food:original,editId:edit?.id});entryPreview();
-}
-function selectedEntryFood(){const f=$("entryForm"),id=f?.elements.food.value;return id==="snapshot"?context.food:S.foods.find(x=>x.id===id);}
-function entryPreview(){try{const f=$("entryForm"),food=selectedEntryFood(),n=Core.nutrient(food,f.elements.qty.value);$("entryPreview").innerHTML='<p>单位：'+esc(food.unit)+' · '+esc(food.name)+'</p>'+meta(n)+(food.batchId?'<p class="hint">此备餐可跨日期记录，记录后扣减尚未记账的重量。</p>':"");}catch(e){if($("entryPreview"))$("entryPreview").textContent=e.message;}}
+function closeModal(){const d=$("dialog");if(d.open)d.close();context={};}
 function goalDialog(k=null){
  const t=goal()||{p:130,f:50,k:2200,c:307.5,stage:"cut",mode:"energy"};
  modal("营养目标与阶段",'<form id="goalForm">'+select("应用范围","scope",[["version","从生效日起使用的新方案"],["day","仅修改当前查看日期"]],"version")+field("新方案生效日期","from",ui.day>=Core.japanDay()?ui.day:Core.japanDay(),{type:"date",extra:'min="'+Core.japanDay()+'"'})+select("阶段","stage",[["cut","减脂"],["maintain","维持"],["gain","增肌"],["custom","自定义"]],t.stage)+'<div class="toolbar">'+btn("减脂P130/F50","preset","cut","small plain")+btn("维持/增肌P120/F60","preset","maintain","small plain")+'</div>'+select("计算方向","mode",[["energy","热量优先，反算碳水"],["grams","固定P/F/C，计算热量"],["coefficient","按体重系数计算碳水"]],k?"energy":t.mode||"energy")+'<div class="two-col">'+field("蛋白质（g）","p",t.p)+field("脂肪（g）","f",t.f)+'<div class="goal-energy">'+field("热量目标（kcal）","k",k??t.k)+'</div><div class="goal-grams">'+field("碳水（g）","c",t.c)+'</div><div class="goal-coef">'+field("参考体重（kg）","w",currentWeight()??"")+'</div><div class="goal-coef">'+field("碳水系数（g/kg）","coef",3)+'</div></div><div id="goalPreview" class="calc-result"></div><p class="hint">模板来自既有讨论，可自由调整。2200kcal是首次打开的示例输入，尚未自动成为个人目标。方案保存为当时的数值，不随之后体重变化自动改写。</p><button class="btn primary full" type="submit">保存目标</button></form>');goalPreview();
@@ -302,8 +1918,45 @@ function weightDialog(day=""){
  modal("记录体重",'<form id="weightForm">'+field("日期","date",day,{type:"date",required:true,extra:'max="'+Core.japanDay()+'"'})+field("体重（kg）","w",w?.w??"",{required:true,placeholder:"例如75.0"})+field("腰围（cm，可空）","waist",w?.waist??"")+field("备注（可空）","note",w?.note??"",{type:"text",extra:'maxlength="200"'})+'<p class="hint">同一天再次保存会更新该日记录。当前参考体重与营养目标不会自动改变。</p><button class="btn primary full" type="submit">保存称重</button>'+(w?btn("删除这一天的称重","weight-delete",day,"plain danger full"):"")+'</form>');
 }
 function foodDialog(id){
- const f=id?S.foods.find(f=>f.id===id):{name:"",base:100,unit:"g",k:null,p:null,f:null,c:null,fiber:null,salt:null,source:"商品包装"};
- if(!f)return;modal(id?"编辑食品标签":"添加食品标签",'<form id="foodForm">'+field("食品名称（写清生 / 熟 / 干）","name",f.name,{type:"text",required:true,extra:'maxlength="120"'})+'<div class="two-col">'+field("标签基准用量","base",f.base,{required:true})+select("基准单位","unit",[["g","g"],["ml","ml"],["份","份 / 包 / 勺"]],f.unit)+field("热量kcal，可空后估算","k",f.k??"")+field("蛋白质g / たんぱく質","p",f.p??"",{required:true})+field("脂肪g / 脂質","f",f.f??"",{required:true})+field("总碳水g / 炭水化物","c",f.c??"")+field("糖质g / 糖質，可空","sugar",f.sugar??"")+field("纤维g / 食物繊維，可空","fiber",f.fiber??"")+field("食盐相当量g，可空","salt",f.salt??"")+'</div><p class="hint">总碳水已填写时，不再加糖质和纤维。总碳水留空时，须同时填写糖质与纤维，按二者之和保存。纤维、盐留空代表未知。</p>'+field("品牌 / 数据来源","source",f.source||"",{type:"text",extra:'maxlength="300"'})+(f.url?'<p><a href="'+esc(f.url)+'" target="_blank" rel="noopener">查看原始成分表</a></p>':"")+'<button class="btn primary full" type="submit">保存食品</button></form>',{foodId:id,food:clone(f)});
+ const f=id?S.foods.find(item=>item.id===id):{base:100,unit:"g",source:"商品包装"};
+ if(!f)return;
+ const txt=(label,key,max)=>field(label,key,f[key]??"",{type:"text",extra:'maxlength="'+max+'"'});
+ modal(id?"编辑食品标签":"添加食品标签",'<form id="foodForm">'+
+  field("中文名（写明生熟、带皮或口味）","name",f.name??"",{type:"text",required:true,extra:'maxlength="120"'})+
+  '<div class="two-col">'+txt("日文名（可空）","ja",260)+txt("搜索别名（可空）","aliases",260)+
+  select("类别","category",Data.groups.map(g=>[g,g]),f.category||"其他")+
+  field("标签基准用量","base",f.base,{min:.0001,required:true})+
+  select("标签基准单位","unit",[["g","g"],["ml","mL"],["份","份 / 包 / 个"]],f.unit)+
+  field("每份净重或容量（可空）","portion",f.portion??"",{min:.01})+
+  select("每份净重或容量的单位","portionUnit",[["g","g"],["ml","mL"]],f.unit==="ml"?"ml":"g")+
+  field("一勺约多少 g（可空）","scoop",f.scoop??"",{min:.01})+
+  field("热量 kcal（可空）","k",f.energyEstimated?"":f.k??"")+
+  field("蛋白质 g / たんぱく質","p",f.p??"",{required:true})+
+  field("脂肪 g / 脂質","f",f.f??"",{required:true})+
+  field("总碳水 g / 炭水化物","c",f.c??"")+field("糖质 g / 糖質（可空）","sugar",f.sugar??"")+
+  field("膳食纤维 g（可空）","fiber",f.fiber??"")+field("食盐相当量 g（可空）","salt",f.salt??"")+
+  '</div><p class="hint">例：标签按每 1 份标注，一份粉重 28 g，就填基准 1 份、每份净重 28 g。填写勺重后才可用勺记录。总碳水填过一次即可，若留空须同时填糖质与纤维。热量留空则估算。</p>'+
+  txt("品牌或数据来源","source",500)+txt("来源网址（HTTPS，可空）","url",2000)+
+  '<button type="submit" class="btn primary full">保存食品</button></form>',{foodId:id});
+}
+function saveFood(v){
+ const fiber=Core.optional(v.fiber),sugar=Core.optional(v.sugar),direct=Core.optional(v.c);
+ if(direct===null&&(fiber===null||sugar===null))throw Error("请填写总碳水，或同时填写糖质和纤维。");
+ const c=direct??sugar+fiber,k=Core.optional(v.k),p=Core.num(v.p),f=Core.num(v.f);
+ const portion=Core.optional(v.portion,.01,100000);
+ let unit=v.unit,base=Core.num(v.base,.0001,100000);
+ if(portion!==null&&unit==="份"){base*=portion;unit=v.portionUnit;}
+ if(portion!==null&&unit!==v.portionUnit)throw Error("每份净重或容量的单位须与食品基准一致");
+ const food={id:context.foodId||uuid(),name:v.name.trim(),ja:v.ja.trim(),aliases:v.aliases.trim(),
+  category:v.category,base,unit,portion,scoop:Core.optional(v.scoop,.01,1000),k:k??4*p+9*f+4*c,p,f,c,
+  sugar,fiber,salt:Core.optional(v.salt),source:v.source.trim()||"用户自定义",url:v.url.trim(),
+  energyEstimated:k===null,updated:Core.japanDay()};
+ if(["rice-raw","rice-cooked"].includes(food.id)&&unit!=="g")throw Error("米饭计算器使用克，请保留这项食品的 g 单位。");
+ Data.foodValid(food);
+ if(save(d=>{
+  const i=d.foods.findIndex(x=>x.id===food.id);
+  if(i<0)d.foods.push(food);else d.foods[i]=food;
+ })){closeModal();toast("食品已保存");}
 }
 function mealsDialog(){
  modal("餐次与营养分配",'<form id="mealsForm"><div id="mealRows">'+S.meals.map(m=>mealRow(m)).join("")+'</div>'+btn("新增一餐","meal-add","","plain full")+'<p id="mealSum" class="hint"></p><p class="hint">餐名和时间可自由命名，例如“晚餐 / 练后”。不吃练前餐时无需单列；各餐比例合计100%。</p><button class="btn primary full" type="submit">保存餐次</button></form>');mealSum();
@@ -311,12 +1964,19 @@ function mealsDialog(){
 function mealRow(m={id:uuid(),name:"加餐",ratio:0}){return '<div class="mealrow"><input type="hidden" name="id" value="'+esc(m.id)+'">'+field("餐次名称","name",m.name,{type:"text",required:true,extra:'maxlength="40"'})+field("全天占比（%）","ratio",m.ratio)+btn("移除","meal-remove","","tiny plain")+'</div>';}
 function mealSum(){const f=$("mealsForm");if(!f)return;const vals=new FormData(f).getAll("ratio");$("mealSum").textContent="目前合计："+fmt(vals.reduce((s,x)=>s+Number(x||0),0))+"%";}
 function favoritesDialog(){
- modal("常吃组合",S.favorites.length?S.favorites.map(f=>'<div class="batch-card"><strong>'+esc(f.name)+'</strong>'+meta(Core.aggregate(f.items.map(e=>Core.nutrient(e.food,e.qty))))+btn("选择份数并记录","favorite-record",f.id,"primary small")+'</div>').join(""):empty("在“饮食”页记录一餐后，点击“收藏这一餐”。"));
+ modal("常吃组合",S.favorites.length?S.favorites.map(f=>'<div class="batch-card"><strong>'+esc(f.name)+'</strong>'+meta(Core.aggregate(f.items.map(e=>Core.nutrient(e.food,e.qty))))+btn("调整用量并记录","favorite-record",f.id,"primary small")+'</div>').join(""):empty("在“饮食”页记录一餐后，点击“收藏这一餐”。"));
 }
 function dailyDialog(){
  const d=daily();modal("饮水与睡眠",'<form id="dailyForm">'+field("全天饮水（ml，可空）","water",d.water??"")+field("睡眠（小时，可空）","sleep",d.sleep??"")+field("当日备注","note",d.note??"",{type:"text",extra:'maxlength="300"'})+'<button class="btn primary full" type="submit">保存记录</button></form>');
 }
-function calcCurrent(){if(ui.tool==="rice")riceCalc();if(ui.tool==="food")foodCalc();if(ui.tool==="carb")carbCalc();if(ui.tool==="prep")prepPreview();}
+function calcCurrent(){
+ if(ui.tab==="diet"&&ui.diet==="tools"){
+  if(ui.tool==="rice")riceCalc();
+  if(ui.tool==="food")foodCalc();
+  if(ui.tool==="prep")prepPreview();
+ }
+ if(ui.tab==="me"&&ui.settingsTool==="carb")carbCalc();
+}
 function riceCalc(){
  const f=$("riceCalc");if(!f)return;
  const input=Object.fromEntries(new FormData(f));$("cookedFields").hidden=input.mode!=="cooked";$("batchRice").hidden=input.basis!=="batch";
@@ -325,10 +1985,6 @@ function riceCalc(){
  currentToolFood={...r.food,estimated:r.estimate,source:r.food.source||"米饭换算"};currentToolQty=r.wet;
  $("riceResult").innerHTML='<div class="stat-grid">'+(input.mode==="cooked"?'<div><span>已输入熟饭</span><strong>'+fmt(r.wet)+'</strong><small>g</small></div><div><span>总碳水</span><strong>'+fmt(r.n.c)+'</strong><small>g</small></div>':'<div><span>生米重量</span><strong>'+fmt(r.dry)+'</strong><small>g · 约 '+fmt(r.go,2)+' 合</small></div><div><span>总水量</span><strong>'+fmt(r.water)+'</strong><small>ml，含残留水</small></div><div><span>预计熟米饭</span><strong>'+fmt(r.wet)+'</strong><small>g · 出饭率估算</small></div>')+'</div>'+meta(r.n)+(input.mode!=="cooked"?'<p class="hint">准备整锅不等于吃下整锅；记录时填写实际吃了多少熟饭。</p>':"");
  }catch(e){currentToolFood=null;$("riceResult").textContent=e.message;}
-}
-function foodCalc(){
- const f=$("foodCalc");if(!f)return;
- try{const food=S.foods.find(x=>x.id===f.elements.food.value),mode=f.elements.mode.value,v=Core.num(f.elements.value.value,0,20000),q=mode==="weight"?v:v/Core.num(food[mode],0.000001,100000)*food.base,n=Core.nutrient(food,q);currentToolFood=clone(food);currentToolQty=q;$("foodResult").innerHTML='<div class="result-amount">'+fmt(q)+'<small> '+esc(food.unit)+'</small></div>'+meta(n)+'<p class="hint">'+esc(food.name)+' · '+esc(food.source||"自定义数据")+'</p>';}catch(e){currentToolFood=null;$("foodResult").textContent=e.message;}
 }
 function carbCalc(){
  const f=$("carbCalc");if(!f)return;try{
@@ -353,42 +2009,57 @@ function makeEntry(food,qty,day,meal,id=uuid()){
  const amount=Core.num(qty,0.0001,100000);Core.foodValid(food);
  return {id,date:day,meal,mealName:mealName(meal),name:food.name,qty:amount,unit:food.unit,food:clone(food),nutrients:Core.nutrient(food,amount),batchId:food.batchId||null};
 }
-async function exportData(){
- if(blocked){download(raw,"チョウの体重管理_原始数据.json","application/json");return;}
- let photo=cover;try{photo=await photoRead();}catch{}let data={app:"chou-weight",version:VERSION,exportedAt:new Date().toISOString(),state:S,cover:photo};download(JSON.stringify(data,null,2),"チョウの体重管理_备份_"+Core.japanDay()+".json","application/json");toast("备份已生成，请确认保存到“文件”");
-}
 function download(content,name,type){
  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function downloadHtml(){
  try{
  let html;if(location.protocol==="https:"||location.protocol==="http:"){const r=await fetch("./index.html",{cache:"reload"});if(!r.ok)throw Error();html=await r.text();}
- else{const doc=document.documentElement.cloneNode(true);doc.querySelector("#view").innerHTML="";doc.querySelector("#dialog").innerHTML="";doc.querySelector("#dialog").removeAttribute("open");html="<!doctype html>\n"+doc.outerHTML;}
+ else{const doc=document.documentElement.cloneNode(true);for(const id of ["view","dialog","coverThumb","toast","storageAlert"])doc.querySelector("#"+id).innerHTML="";
+ doc.querySelector("#dialog").removeAttribute("open");doc.querySelector("#toast").classList.remove("show");
+ for(const id of ["storageAlert","updateBar","undoBar"])doc.querySelector("#"+id).hidden=true;html="<!doctype html>\n"+doc.outerHTML;}
  download(html,"チョウの体重管理.html","text/html;charset=utf-8");toast("HTML文件已生成；添加主屏幕请使用网页地址");
  }catch{toast("下载失败，联网后重试");}
-}
-async function importFile(file){
- if(!file)return;
- try{
- if(file.size>25*1024*1024)throw Error("备份过大，请选择25MB以内的文件");
- const b=JSON.parse(await file.text());if(b.app!=="chou-weight")throw Error("请选择此App导出的备份");Core.validate(b.state);
- if(b.cover&&(!/^data:image\/(?:jpeg|png|webp);base64,/.test(b.cover)||b.cover.length>16000000))throw Error("封面格式不正确");
- pendingImport=clone(b);modal("确认导入备份",'<p>这份备份包含 '+b.state.entries.length+' 条饮食、'+b.state.weights.length+' 条体重记录。</p><p>导入会替换当前设备中的全部App数据。建议先导出当前记录。</p>'+btn("先导出当前备份","export","","plain full")+btn("确认替换并导入","import-confirm","","primary full"));
- }catch(e){toast(e.message||"备份无法读取");}
-}
-async function setPhoto(file){
- if(!file)return;
- try{if(file.size>25*1024*1024)throw Error("请选择25MB以内的图片");
- const url=URL.createObjectURL(file),img=new Image();
- await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(Error("无法识别此照片，请选择JPEG或PNG"));img.src=url;});
- const scale=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);
- const data=canvas.toDataURL("image/jpeg",.85);await photoWrite(data);cover=data;render();toast("封面已保存在本机");
- }catch(e){toast(e.message||"封面保存失败");}
 }
 async function action(a,val,el){
  switch(a){
  case "close":closeModal();break;
  case "cover":$("coverInput").click();break;
+ case "cover-view":
+  if(!cover)$("coverInput").click();
+  else modal("封面照片",'<img class="cover-preview" src="'+esc(cover)+'" alt="本机封面">'+btn("更换封面","cover","","primary full"));
+  break;
+ case "diet-pane":ui.diet=val;go("diet");break;
+ case "settings":ui.settingsTool="";go("me");break;
+ case "food-detail":foodDetail(val);break;
+ case "food-log":{const food=S.foods.find(f=>f.id===val);if(food)addDialog("",food);break;}
+ case "star-food":
+  if(save(d=>{d.stars=d.stars.includes(val)?d.stars.filter(x=>x!==val):[...d.stars,val];},false))refreshLibrary();
+  break;
+ case "meal-pick":pickMeal(val);break;
+ case "meal-more":
+  $("mealPicker").hidden=!$("mealPicker").hidden;
+  if(!$("mealPicker").hidden){$("mealSearch").value="";mealInput($("mealSearch"));$("mealSearch").focus();}
+  break;
+ case "meal-remove-food":context.draft=context.draft.filter(x=>x.key!==val);paintMeal();break;
+ case "calc-picker":
+  $("calcPicker").hidden=!$("calcPicker").hidden;
+  if(!$("calcPicker").hidden)$("calcSearch").focus();
+  break;
+ case "calc-pick":setCalcFood(val);break;
+ case "macro-target":{
+  const target=goal(),amount=target&&target[val]-Core.aggregate(entries())[val];
+  if(amount>0){closeModal();openTool("food",{mode:val,value:amount,id:{p:"mext-11220",f:"mext-14008",c:"rice-cooked"}[val]});}
+  break;
+ }
+ case "workout-add":workoutForm();break;
+ case "workout-edit":{const row=S.workouts.find(x=>x.id===val);if(row)workoutForm(row);break;}
+ case "workout-delete-ask":modal("删除运动记录","<p>删除后将重新计算当日与每周统计。</p>"+btn("确认删除","workout-delete",val,"danger full"));break;
+ case "workout-delete":
+  if(save(d=>d.workouts=d.workouts.filter(x=>x.id!==val))){closeModal();toast("运动已删除");}
+  break;
+ case "week-prev":ui.week++;render();break;
+ case "week-next":if(ui.week){ui.week--;render();}break;
  case "add":addDialog(val);break;
  case "edit":{const e=S.entries.find(e=>e.id===val);if(e)addDialog(e.meal,e.food,e.qty,e);break;}
  case "delete":{const old=S.entries.find(e=>e.id===val);if(!old)return;undo=clone(old);if(save(d=>d.entries=d.entries.filter(x=>x.id!==val))){$("undoBar").hidden=false;toast("已删除一条记录，可撤销");}break;}
@@ -402,12 +2073,12 @@ async function action(a,val,el){
  case "meals":mealsDialog();break;
  case "meal-add":if($("mealRows").children.length<10){$("mealRows").insertAdjacentHTML("beforeend",mealRow());mealSum();}else toast("最多10个餐次");break;
  case "meal-remove":el.closest(".mealrow").remove();mealSum();break;
- case "tool":ui.tab="tools";ui.tool=val;render();window.scrollTo({top:0,behavior:"smooth"});break;
+ case "tool":openTool(val);break;
  case "tool-record":if(currentToolFood&&currentToolQty>0)addDialog("",currentToolFood,currentToolQty);else toast("请先填写有效份量");break;
  case "rice-settings":{const v=Object.fromEntries(new FormData($("riceCalc")));try{const r={ratio:Core.num(v.ratio,.1,5),yield:Core.num(v.yield,1,6),go:Core.num(v.go,50,300),density:Core.num(v.density,.1,100)};if(save(d=>d.rice=r,false))toast("换算参数已保存");}catch(e){toast(e.message);}break;}
  case "metabolic-goal":goalDialog(Number(val));break;
  case "carb-goal":{const v=Object.fromEntries(new FormData($("carbCalc")));try{const t=Core.goal({...v,mode:"coefficient"});goalDialog(t.k);const f=$("goalForm");f.elements.p.value=t.p;f.elements.f.value=t.f;f.elements.c.value=t.c;goalPreview();}catch(e){toast(e.message);}break;}
- case "macro":{const k=val,a=entries().filter(e=>e.nutrients[k]>0).sort((a,b)=>b.nutrients[k]-a.nutrients[k]);modal(labels[k]+"摄入来源",(a.length?a.map(e=>'<p>'+esc(e.name)+' <strong>'+fmt(e.nutrients[k])+'g</strong></p>').join(""):empty("尚无对应记录"))+btn("打开食材换算","tool",k==="c"?"rice":"food","primary full"));break;}
+ case "macro":macroDetail(val);break;
  case "trend-range":ui.trend=Number(val);render();break;
  case "ingredient-add":$("ingredientRows").insertAdjacentHTML("beforeend",ingredientRow());prepPreview();break;
  case "ingredient-remove":el.closest(".ingredient-row").remove();prepPreview();break;
@@ -415,47 +2086,59 @@ async function action(a,val,el){
  case "daily":dailyDialog();break;
  case "copy":{if(ui.day>Core.japanDay()){toast("未来日期只能做计划，不能记录实际摄入");break;}const a=Core.dayEntries(S,Core.shiftDay(ui.day,-1));if(!a.length){toast("昨天没有饮食记录");break;}modal("复制昨天的饮食",'<p>将新增 '+a.length+' 条记录到 '+ui.day+'。请确认这些食物今天确实吃了。</p>'+meta(Core.aggregate(a))+btn("确认今天也吃了这些","copy-confirm","","primary full"),{items:clone(a),date:ui.day});break;}
  case "copy-confirm":{const ctx=clone(context);if(save(d=>ctx.items.forEach(e=>d.entries.push(makeEntry(e.food,e.qty,ctx.date,e.meal))))){closeModal();toast("已复制并保存为新的记录");}break;}
- case "favorite-save":{const a=entries().filter(e=>e.meal===val);modal("收藏这餐组合",'<form id="favoriteForm">'+field("组合名称","name",mealName(val)+"组合",{type:"text",required:true,extra:'maxlength="120"'})+meta(Core.aggregate(a))+'<button class="btn primary full" type="submit">保存组合</button></form>',{items:a.map(e=>({food:e.food,qty:e.qty}))});break;}
+ case "favorite-save":{const a=entries().filter(e=>e.meal===val);modal("收藏这餐组合",'<form id="favoriteForm">'+field("组合名称","name",mealName(val)+"组合",{type:"text",required:true,extra:'maxlength="120"'})+meta(Core.aggregate(a))+'<button class="btn primary full" type="submit">保存组合</button></form>',{items:a.map(e=>({food:e.food,qty:e.qty,displayQty:e.displayQty,displayUnit:e.displayUnit}))});break;}
  case "favorites":favoritesDialog();break;
- case "favorite-record":{const f=S.favorites.find(f=>f.id===val);if(!f)return;modal("记录常吃组合",'<form id="favoriteRecordForm"><p>'+esc(f.name)+'</p>'+field("记录日期","date",ui.day,{type:"date",extra:'max="'+Core.japanDay()+'"',required:true})+select("餐次","meal",mealOptions(),S.meals[0].id)+field("吃了原组合的几份","factor",1,{required:true})+'<p class="hint">例如0.5代表一半；确认后逐项记为实际摄入。</p><button class="btn primary full" type="submit">确认已吃，保存整餐</button></form>',{favorite:clone(f)});break;}
+ case "favorite-record":{const f=S.favorites.find(f=>f.id===val);if(f)addDialog("",null,null,null,f);break;}
  case "export":await exportData();break;
  case "export-raw":download(raw,"チョウの体重管理_原始数据.json","application/json");break;
  case "import":$("importInput").click();break;
- case "import-confirm":{if(!pendingImport)return;const b=pendingImport;if(blocked){toast("原数据受保护，请先导出并在可用环境恢复");break;}if(save(d=>{Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,b.state);})){try{await photoWrite(b.cover||"");cover=b.cover||"";toast("记录与封面已导入");}catch{toast("记录已导入，封面保存失败");}pendingImport=null;closeModal();render();}break;}
+ case "import-confirm":await confirmImport(el);break;
  case "download-html":await downloadHtml();break;
  case "update":if(location.protocol==="file:"){toast("独立文件请重新下载；网页版本可在线更新");break;}try{const reg=await navigator.serviceWorker?.getRegistration(new URL("./",location.href));if(reg){await reg.update();if(reg.waiting){$("updateBar").hidden=false;toast("新版本已就绪");}else toast("已检查更新；当前 v"+VERSION);}else toast("请联网后重新打开网页");}catch{toast("当前无法联网检查更新");}break;
  case "apply-update":{const reg=await navigator.serviceWorker?.getRegistration(new URL("./",location.href));if(reg?.waiting){window.chouUpdating=true;reg.waiting.postMessage({type:"SKIP_WAITING"});}else location.reload();break;}
  }
 }
 document.addEventListener("click",e=>{
- const tab=e.target.closest("[data-tab]");if(tab){ui.tab=tab.dataset.tab;render();window.scrollTo({top:0,behavior:"smooth"});return;}
+ const tab=e.target.closest("[data-tab]");if(tab){if(tab.dataset.tab==="me")ui.settingsTool="";go(tab.dataset.tab);return;}
  const el=e.target.closest("[data-act]");if(el){e.preventDefault();const a=el.dataset.act;if(a==="tool"&&$("dialog").open)closeModal();Promise.resolve(action(a,el.dataset.val||"",el)).catch(err=>toast(err.message||"操作未完成"));}
 });
+function refreshForm(element){
+ const form=element.closest("form");
+ if(!form)return;
+ if(form.id==="entryForm"){mealInput(element);return;}
+ if(form.id==="workoutForm"){updateWorkout(element.name==="type");return;}
+ ({riceCalc,foodCalc,carbCalc,prepForm:prepPreview,goalForm:goalPreview,mealsForm:mealSum}[form.id]||(()=>{}))();
+}
 document.addEventListener("input",e=>{
- const f=e.target.closest("form");if(!f)return;({riceCalc,foodCalc,carbCalc,prepForm:prepPreview,entryForm:entryPreview,goalForm:goalPreview,mealsForm:mealSum}[f.id]||(()=>{}))();
+ const t=e.target;
+ if(t.id==="librarySearch"){ui.query=t.value;refreshLibrary();}
+ else if(t.id==="calcSearch")$("calcHits").innerHTML=foodList(t.value,"calc-pick","",true);
+ else refreshForm(t);
 });
 document.addEventListener("change",e=>{
- if(e.target.id==="dateInput"){if(Core.validDay(e.target.value)){ui.day=e.target.value;render();}return;}
- if(e.target.id==="dayType"){save(d=>{d.daily[ui.day]={...d.daily[ui.day],type:e.target.value};},false);return;}
- if(e.target.id==="coverPosition"){save(d=>d.coverPosition=Number(e.target.value),false);return;}
- if(e.target.id==="coverInput"){setPhoto(e.target.files[0]);e.target.value="";return;}
- if(e.target.id==="importInput"){importFile(e.target.files[0]);e.target.value="";return;}
- const f=e.target.closest("form");if(f)({riceCalc,foodCalc,carbCalc,prepForm:prepPreview,entryForm:entryPreview,goalForm:goalPreview,mealsForm:mealSum}[f.id]||(()=>{}))();
+ const t=e.target;
+ if(t.id==="dateInput"){if(Core.validDay(t.value)){ui.day=t.value;render();}return;}
+ if(t.id==="foodCategory"){ui.category=t.value;refreshLibrary();return;}
+ if(t.id==="dayType"){save(d=>{d.daily[ui.day]={...d.daily[ui.day],type:t.value};},false);return;}
+ if(t.id==="coverPosition"){save(d=>d.coverPosition=Number(t.value));return;}
+ if(t.id==="coverInput"){setPhoto(t.files[0]);t.value="";return;}
+ if(t.id==="importInput"){importFile(t.files[0]);t.value="";return;}
+ if(t.tagName==="SELECT")refreshForm(t);
 });
 document.addEventListener("submit",e=>{
  const f=e.target;if(!f.matches("form"))return;e.preventDefault();const v=Object.fromEntries(new FormData(f));
  try{
  switch(f.id){
- case "entryForm":{const food=selectedEntryFood(),ent=makeEntry(food,v.qty,v.date,v.meal,context.editId||uuid()),id=context.editId;if(save(d=>{if(id)d.entries=d.entries.map(e=>e.id===id?ent:e);else d.entries.push(ent);})){closeModal();toast(memoryOnly?"已临时记录，请导出备份":"已保存实际摄入");}break;}
+ case "entryForm":saveMeal(v);break;
+ case "workoutForm":saveWorkout(v);break;
  case "goalForm":{const t=Core.goal(v);if(v.scope==="version"&&(!Core.validDay(v.from)||v.from<Core.japanDay()))throw Error("新方案生效日期不能早于今天");if(save(d=>{if(v.scope==="day")d.daily[ui.day]={...d.daily[ui.day],target:t};else {d.goals=d.goals.filter(g=>g.from!==v.from);d.goals.push({id:uuid(),from:v.from,target:t});d.goals.sort((a,b)=>a.from.localeCompare(b.from));}})){closeModal();toast("营养目标已保存");}break;}
  case "weightForm":{if(!Core.validDay(v.date)||v.date>Core.japanDay())throw Error("请选择今天或过去的日期");const w={date:v.date,w:Core.num(v.w,20,400),waist:Core.optional(v.waist,20,250),note:v.note.slice(0,200)};if(save(d=>{d.weights=d.weights.filter(x=>x.date!==w.date);d.weights.push(w);})){closeModal();toast("称重已保存");}break;}
  case "profileForm":case "metabolicProfile":{const p={w:Core.optional(v.w,20,400),h:Core.optional(v.h,100,230),age:Core.optional(v.age,18,100),sex:v.sex,pal:Core.num(v.pal,1,3),goalWeight:Core.optional(v.goalWeight,20,400)};if(save(d=>d.profile=p))toast("资料已保存，已有营养目标保持原数值");break;}
- case "foodForm":{let c=Core.optional(v.c),fiber=Core.optional(v.fiber),sugar=Core.optional(v.sugar);if(c===null){if(fiber===null||sugar===null)throw Error("请填写总碳水，或同时填写糖质与纤维");c=sugar+fiber;}const k=Core.optional(v.k),p=Core.num(v.p),fat=Core.num(v.f),food={id:context.foodId||uuid(),name:v.name.trim(),base:Core.num(v.base,.0001,100000),unit:v.unit,k:k??4*p+9*fat+4*c,p,f:fat,c,fiber,salt:Core.optional(v.salt),sugar,source:v.source.trim()||"自定义标签",updated:Core.japanDay(),url:context.food?.url||"",energyEstimated:k===null};Core.foodValid(food);if(save(d=>{const i=d.foods.findIndex(x=>x.id===food.id);if(i<0)d.foods.push(food);else d.foods[i]=food;})){closeModal();toast("食品已保存，历史营养快照保留");}break;}
+ case "foodForm":saveFood(v);break;
  case "mealsForm":{const fd=new FormData(f),ids=fd.getAll("id"),names=fd.getAll("name"),ratios=fd.getAll("ratio"),meals=ids.map((id,i)=>({id,name:String(names[i]).trim(),ratio:Core.num(ratios[i],0,100)}));if(save(d=>d.meals=meals)){closeModal();toast("餐次分配已保存");}break;}
  case "prepForm":{const b=prepData();if(!b.name)throw Error("请填写备餐名称");const id=uuid(),food=Core.scaledFood(b.name,b.n,b.weight,{id,batchId:id});if(save(d=>d.batches.push({id,name:b.name,weight:b.weight,portions:b.portions,food,ingredients:b.items,date:Core.japanDay()})))toast("整锅备餐已保存，尚未计入摄入");break;}
  case "dailyForm":{const d={water:Core.optional(v.water,0,50000),sleep:Core.optional(v.sleep,0,24),note:v.note.slice(0,300)};if(save(s=>s.daily[ui.day]={...s.daily[ui.day],...d})){closeModal();toast("日常记录已保存");}break;}
  case "favoriteForm":{const items=clone(context.items);if(!v.name.trim())throw Error("请填写组合名称");if(save(d=>d.favorites.push({id:uuid(),name:v.name.trim(),items}))){closeModal();toast("组合已收藏");}break;}
- case "favoriteRecordForm":{const fav=context.favorite,factor=Core.num(v.factor,.0001,1000);const added=fav.items.map(e=>makeEntry(e.food,e.qty*factor,v.date,v.meal));if(save(d=>d.entries.push(...added))){closeModal();toast("整餐已记录");}break;}
  }
  }catch(err){toast(err.message||"请检查输入");}
 });
@@ -466,9 +2149,21 @@ $("dialog").addEventListener("click",e=>{if(e.target===$("dialog")){const rect=$
 window.addEventListener("online",()=>{$("connection").textContent="本机保存";});
 window.addEventListener("offline",()=>{$("connection").textContent="离线模式";});
 $("connection").textContent=navigator.onLine===false?"离线模式":"本机保存";
-window.addEventListener("storage",e=>{if(e.key===KEY&&e.newValue!==raw){storageProblem="其他窗口更新了记录。请完成当前编辑后刷新，以免互相覆盖。";blocked=true;render();}});
+window.addEventListener("storage",e=>{
+ if(e.key===KEY&&e.newValue!==persisted){
+  blocked=true;storageProblem="另一窗口更新了本机记录，请刷新页面。";
+  $("storageAlert").hidden=false;$("storageAlert").textContent=storageProblem;
+ }
+});
+$("dialog").addEventListener("cancel",()=>{context={};});
+function resizeDialog(){document.documentElement.style.setProperty("--visible-height",(window.visualViewport?.height||innerHeight)+"px");}
+window.visualViewport?.addEventListener("resize",resizeDialog);
+window.addEventListener("resize",resizeDialog);
+resizeDialog();
+S=startState();
 render();
-photoRead().then(data=>{if(data){cover=data;if(ui.tab==="today")render();}}).catch(()=>{});
+const initialCover=S.coverKey;
+photoRead(initialCover).then(data=>{if(data&&S.coverKey===initialCover){cover=data;render();}}).catch(()=>{});
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
  navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).then(reg=>{
   if(reg.waiting)$("updateBar").hidden=false;
@@ -477,5 +2172,7 @@ if("serviceWorker" in navigator&&location.protocol!=="file:"){
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(window.chouUpdating)location.reload();});
 }
 window.ChouApp={version:VERSION,Core,getState:()=>clone(S)};
-})(Core,[{"id":"rice-raw","name":"日本白米（生米）","base":100,"unit":"g","k":342,"p":6.1,"f":0.9,"c":77.6,"fiber":0.5,"salt":0,"source":"文部科学省 八訂増補2023 / 01083","url":"https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01083_7","updated":"2026-12-01"},{"id":"rice-cooked","name":"日本白米饭（熟）","base":100,"unit":"g","k":156,"p":2.5,"f":0.3,"c":37.1,"fiber":1.5,"salt":0,"source":"文部科学省 八訂増補2023 / 01088","url":"https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01088_7","updated":"2026-12-01"},{"id":"oats","name":"燕麦（干燥）","base":100,"unit":"g","k":350,"p":13.7,"f":5.7,"c":69.1,"fiber":9.4,"salt":0,"source":"文部科学省 八訂増補2023 / 01004","url":"https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=1_01004_7","updated":"2026-12-01"},{"id":"egg","name":"鸡蛋（生，去壳可食部）","base":100,"unit":"g","k":142,"p":12.2,"f":10.2,"c":0.4,"fiber":0,"salt":0.4,"source":"文部科学省 八訂増補2023 / 12004","url":"https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=12_12004_7","updated":"2026-12-01"},{"id":"milk","name":"普通牛奶（按重量）","base":100,"unit":"g","k":61,"p":3.3,"f":3.8,"c":4.8,"fiber":0,"salt":0.1,"source":"文部科学省 八訂増補2023 / 13003；包装按ml标注时另建食品","url":"https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=13_13003_7","updated":"2026-12-01"},{"id":"water","name":"烹饪用水","base":100,"unit":"g","k":0,"p":0,"f":0,"c":0,"fiber":0,"salt":0,"source":"用于无能量的加水换算","updated":"2026-12-01"}]);</script>
+})(Core,InitialFoods);
+
+</script>
 </body></html>
