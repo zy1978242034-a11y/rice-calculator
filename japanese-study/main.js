@@ -13,7 +13,19 @@ function kv(key,val){return new Promise((ok,no)=>{let t=db.transaction('kv',val=
 async function start(){
  let r=indexedDB.open('hiyori-study-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv')
  r.onerror=()=>V.textContent='浏览器存储不可用，请允许网站保存数据。'
- r.onsuccess=async()=>{db=r.result;D=await kv('book')||starter;events=await kv('events')||{};Object.assign(opt,await kv('config'));pack=await kv('mp3');cloud=await kv('cloud');index();recalc();render();sync()}
+ r.onsuccess=async()=>{db=r.result;V.innerHTML='<div class="panel">正在打开有声教材…</div>'
+ try{
+ let response=await fetch('./media/book.gz')
+ if(!response.ok)throw Error(response.status)
+ let buf=await response.arrayBuffer()
+ if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ let data=JSON.parse(new TextDecoder().decode(buf))
+ D=data.book;pack={idx:data.idx,remote:true}
+ }catch{
+ D=await kv('book')||starter;pack=await kv('mp3')
+ toast('未能加载在线教材，请联网刷新重试')
+ }
+ events=await kv('events')||{};Object.assign(opt,await kv('config'));cloud=await kv('cloud');index();recalc();render();sync()}
 }
 function index(){
  all=D.s.concat(D.g);map=Object.fromEntries(all.map(x=>[x.id,x]))
@@ -49,6 +61,10 @@ function render(top=true){
  let fn={home,U:()=>catalog('U'),G:()=>catalog('G'),unit:()=>unit(a),card:()=>card(a),study:()=>groupPage(a),single:()=>card(a,true),search:find,practice,me,quiz:question,list:()=>list(a)}
  V.innerHTML=(fn[Object.hasOwn(fn,r)?r:'home']()||'')
  if(top)scrollTo(0,0)
+ if(pack?.remote&&['study','card','single','quiz'].includes(r)){
+ let part=pack.idx[sounds.find(x=>pack.idx[x])]?.[0]
+ if(part!==undefined)chunk(part).catch(()=>{})
+ }
  if(r==='search'){$('#query').focus();results()}
  if(r==='quiz'&&quiz&&quiz.mode==='listen'&&!quiz.show)play([answer()[0]])
 }
@@ -59,8 +75,8 @@ function home(){
  let t=days[day]||{s:0,g:0,q:0},keys=['s','g','q'],pct=Math.round(100*keys.reduce((n,k)=>n+(k!=='q'&&!first(k)?opt[k]:Math.min(t[k],opt[k])),0)/(opt.s+opt.g+opt.q)),n=due().length
  let action=t.s<opt.s&&first('s')?next('s'):t.g<opt.g&&first('g')?next('g'):t.q<opt.q?'quiz/cn':first('s')?next('s'):first('g')?next('g'):'practice'
  return `<div class="hero">${art}<div class="sub">${day.replaceAll('-',' . ')}　日々の学び</div><h1>${pct===100?'今日达标':pct?'接着学吧':'今日の学習'}</h1><div>今日进度　${pct}%　·　${Math.floor((t.sec||0)/60)} 分钟</div>${link(pct===100?'继续加练 →':pct?'继续学习 →':'开始学习 →',action)}</div>
- ${D===starter?`<div class="note between"><div><b>体验版 · 第一天</b><small>导入两本书，保留已有进度</small></div>${btn('导入教材','pick(1)','primary')}</div>`:''}
- ${pack?'<p class="sub">有声版 · 按组学习</p>':link('安装有声版 / 重新开始 →','me','link')}<div class="columns"><section><h2>今天的安排</h2>${keys.map((k,i)=>item('素文訳'[i],['搭配与表达','实用语法','汉译日自测'][i],i===2?'先开口，再核对答案':byId[first(k)?.id]?.title||'已学完整本',i===2?'quiz/cn':next(k),t[k]+' / '+opt[k],bar(t[k],opt[k]))).join('')}</section>
+ ${D===starter?`<div class="note between"><div><b>暂时离线 · 体验内容</b><small>联网刷新可加载全书</small></div>${btn('重新加载','location.reload()','primary')}</div>`:''}
+ ${pack?'<p class="sub">有声版 · 按组学习</p>':link('播放设置 →','me','link')}<div class="columns"><section><h2>今天的安排</h2>${keys.map((k,i)=>item('素文訳'[i],['搭配与表达','实用语法','汉译日自测'][i],i===2?'先开口，再核对答案':byId[first(k)?.id]?.title||'已学完整本',i===2?'quiz/cn':next(k),t[k]+' / '+opt[k],bar(t[k],opt[k]))).join('')}</section>
  <section><h2>温故知新</h2>${item('復',n?'到期复习':'暂无到期项目','间隔回忆 · 听写 · 测验','practice',n)}
  <h2>全书进度</h2><div class="pair">${['s','g'].map((k,i)=>link(`<small>${i?'语法专题':'素材搭配'}</small><b class="today">${total(k)}</b> / ${D[k].length}${bar(total(k),D[k].length)}`,i?'G':'U','panel')).join('')}</div></section></div>`
 }
@@ -169,9 +185,25 @@ function score(v){
  if(v)q.ok++
  q.i++;q.show=false;q.opts=null;q.ex=Math.floor(Math.random()*9);render()
 }
+const chunks=new Map()
+function chunk(i){
+ if(!chunks.has(i)){
+ if(chunks.size>=4)chunks.delete(chunks.keys().next().value)
+ let pending=fetch('./media/'+i+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(e=>{chunks.delete(i);throw e})
+ chunks.set(i,pending)
+ }
+ return chunks.get(i)
+}
+let ctx,source
+function unlock(){
+ if(!pack?.remote)return
+ try{ctx??=new (window.AudioContext||window.webkitAudioContext)()
+ if(ctx.state!=='running')ctx.resume().catch(()=>{})}catch{}
+}
+document.addEventListener('click',unlock,true)
 let seq=0,sleep,utter,watch,clipURL,pack,mp=new Audio()
 function halt(){
- ++seq;clearTimeout(sleep);clearTimeout(watch);mp.onended=mp.onerror=null;mp.pause()
+ ++seq;if(source){source.onended=null;try{source.stop()}catch{}source=null};clearTimeout(sleep);clearTimeout(watch);mp.onended=mp.onerror=null;mp.pause()
  if(clipURL){URL.revokeObjectURL(clipURL);clipURL=null}
  if(utter)window.speechSynthesis?.cancel()
  utter=null;$('#player').innerHTML=''
@@ -179,16 +211,32 @@ function halt(){
 function play(l,times=1){
  halt()
  let n=seq,i=0
- function run(){
+ async function run(){
  if(n!==seq)return
  let s=l[i%l.length],range=pack?.idx[s],turn=i
  function valid(){return n===seq&&i===turn}
  function finish(){if(!valid())return;clearTimeout(watch);if(++i<l.length*times)sleep=setTimeout(run,opt.gap*1000);else halt()}
- function fail(){if(!valid())return;halt();toast(range?'音频未启动，请点按喇叭重试':'系统朗读不可用，请到「我的」导入有声版')}
+ function fail(){if(!valid())return;halt();toast(range?'音频未启动，请点按喇叭重试':'本段无录音，系统朗读未启动')}
  $('#player').innerHTML=btn('■ 停止 · '+(i+1)+'/'+l.length,'halt()','primary')
  if(range){
+ let clip
+ if(pack.remote){
+ unlock()
+ try{
+ let buf=await chunk(range[0])
+ if(!valid())return
+ let frame=buf.slice(range[1],range[2])
+ clip=new Blob([frame],{type:'audio/mpeg'})
+ if(ctx?.state==='running'){
+ let decoded=await ctx.decodeAudioData(frame)
+ if(!valid())return
+ source=ctx.createBufferSource();source.buffer=decoded;source.playbackRate.value=opt.rate
+ source.connect(ctx.destination);source.onended=finish;source.start();return
+ }
+ }catch{if(!valid())return;if(!clip){halt();toast('本段音频暂时无法加载，请联网后重试');return}}
+ }else clip=pack.blob.slice(range[0],range[1],'audio/mpeg')
  if(clipURL)URL.revokeObjectURL(clipURL)
- clipURL=URL.createObjectURL(pack.blob.slice(range[0],range[1],'audio/mpeg'))
+ clipURL=URL.createObjectURL(clip)
  mp.src=clipURL;mp.playbackRate=opt.rate;mp.onended=finish;mp.onerror=fail
  mp.play().catch(fail);return
  }
@@ -207,30 +255,10 @@ async function resetStudy(){
  let kept=Object.fromEntries(Object.entries(events).filter(([,e])=>['star','note'].includes(e.type)))
  await kv('events',kept);events=kept;quiz=null;recalc();halt();go('home');toast('已从第一组开始，教材、收藏和笔记已保留')
 }
-function chooseAudio(reset=false){
- let input=document.createElement('input');input.type='file'
- input.onchange=async()=>{
- let f=input.files[0];if(!f)return
- try{
- toast('正在保存有声教材，请保持页面打开')
- let header=await f.slice(0,8).text()
- if(!/^\d{8}$/.test(header))throw Error()
- let offset=8+Number(header)
- let {book,idx}=JSON.parse(await f.slice(8,offset).text())
- if(book.version!==1||book.s.length!==2000||book.g.length!==357||!book.s.concat(book.g).every(r=>typeof r.u==='string'&&/^[UG]\d\d$/.test(r.u)&&/^[UG]\d\d-\d\d$/.test(r.id)&&r.id.startsWith(r.u+'-'))||!Object.keys(book.units).every(x=>/^[UG]\d\d$/.test(x))||Object.keys(idx).length!==8827||Math.max(...Object.values(idx).map(x=>x[1]))!==f.size-offset)throw Error()
- let saved={idx,blob:new Blob([await f.slice(offset).arrayBuffer()])}
- await kv('mp3',saved);await kv('book',book)
- pack=saved;D=book;index();quiz=null
- if(reset)await resetStudy()
- else{go('home');toast('有声教材已就绪，进度已保留')}
- }catch(err){console.error(err);toast('未能导入，请选完整的 Hiyori.audio 文件并检查剩余空间')}
- }
- input.click()
-}
 function audioOptions(){
- return `<section class="panel"><h3>${pack?'有声教材 · 已安装':'有声教材 · 离线 MP3'}</h3><p class="sub">选择 Hiyori.audio，内含两本书及日语合成音频。重新开始会清除本机学习历史、错题和复习记录，保留收藏和笔记。</p>
- <div class="row">${btn('导入并从头学','chooseAudio(true)','primary')}${btn('导入并保留进度','chooseAudio(false)')}${btn('试听', "play(['予定を立てる'])")}</div>
- <p>${btn('仅清除本机学习记录',"if(confirm('清除本机学习历史、错题和复习安排？'))resetStudy()",'link')}</p></section>`
+ return `<section class="panel"><h3>${pack?.remote?'有声教材 · 已集成':'日语朗读'}</h3><p class="sub">音频按需加载。浏览器可能清理缓存，首次播放请保持联网。</p>
+ <div class="row">${btn('试听日语', "play(['予定を立てる'])")}</div>
+  <p>${btn('仅清除本机学习记录',"if(confirm('清除本机学习历史、错题和复习安排？'))resetStudy()",'link')}</p></section>`
 }
 function speakCard(id,loop){let r=map[id];play(r.e.map(e=>e[0]).concat(r.plus?[r.plus[0]]:[]),loop?opt.repeat:1)}
 function toggle(k){opt[k]=!opt[k];kv('config',opt);render(false)}
@@ -245,23 +273,20 @@ function me(){
  <div class="calendar">${[...'日一二三四五六'].map(a=>'<small>'+a+'</small>').join('')}${'<span></span>'.repeat(m.getUTCDay())}${Array.from({length:n},(_,i)=>{let d=ym+'-'+String(i+1).padStart(2,'0');return `<span class="${dates.includes(d)?'studied':''} ${d===day?'current':''}">${i+1}</span>`}).join('')}</div>
  <p>已学 ${all.filter(seen).length}　掌握 ${all.filter(r=>st(r).level>=2).length}　错题 ${all.filter(r=>st(r).wrong).length}</p>
  <details><summary>学习明细</summary>${dates.reverse().map(d=>{let h=days[d];return `<p>${d} · ${Math.floor(h.sec/60)} 分钟<small>素材 ${h.s}　语法 ${h.g}　复习 ${h.rev}　答对 ${h.ok}/${h.q+h.test}</small></p>`}).join('')}</details></div>
- <h2>教材与记录</h2><div class="panel"><p>${D===starter?'体验内容': '已导入两本书'} · ${D.s.length} 搭配 / ${D.g.length} 语法</p>
- <div class="row">${btn('导入教材','pick(1)','primary')}${btn('导出进度','download()')}${btn('合并进度','pick(0)')}</div><small>进度备份含笔记，不含教材和登录信息。建议定期导出，清除网站数据会删除本机记录。</small></div>
+ <h2>教材与记录</h2><div class="panel"><p>${D===starter?'体验内容': '完整教材'} · ${D.s.length} 搭配 / ${D.g.length} 语法</p>
+ <div class="row">${btn('重新加载','location.reload()','primary')}${btn('导出进度','download()')}${btn('合并进度','pick(0)')}</div><small>进度备份含笔记，不含教材和登录信息。建议定期导出，清除网站数据会删除本机记录。</small></div>
  <details><summary>每日目标与显示</summary>${setting('s','搭配数',[5,10,15,20,25,30,40,50])}${setting('g','语法数',[1,2,3,4,5,6,8])}${setting('q','汉译日题数',[3,5,10,15,20,30])}<div class="row">${btn('深色模式',"toggle('dark')")}${btn('大字模式',"toggle('big')")}</div></details>
  <details><summary>日语语音与读音</summary>${setting('rate','朗读速度',[0.7,0.8,1,1.2])}${setting('gap','间隔或延迟（秒）',[1,2,3,4,5,8,10])}${setting('repeat','循环遍数',[2,3,5,10])}${btn(opt.kana?'关闭例句假名':'显示例句假名',"toggle('kana')")}<p class="sub">搭配和例句的假名为自动标注，多音词请结合语境核对。有声版优先播放 MP3，未收录的段落使用系统朗读。</p></details>
  ${cloudPanel()}<p class="sub">按日本时间统计。每 15 秒记录一次活跃学习时间。学习目标为建议量，可随时继续。</p>`
 }
 function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hiyori:1,events})],{type:'application/json'}));a.download='hiyori-'+day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-function pick(book){
+function pick(){
  let f=$('#file');f.value=''
  f.onchange=async()=>{if(!f.files.length)return
  try{let x=JSON.parse(await f.files[0].text())
- if(book){
- if(x.version!==1||x.s.length!==2000||x.g.length!==357||!Object.keys(x.units).every(k=>/^[UG]\d\d$/.test(k))||!x.s.concat(x.g).every(r=>/^[UG]\d\d-\d\d$/.test(r.id)&&typeof r.u==='string'&&r.id.startsWith(r.u+'-')&&x.units[r.u]&&r.e.length&&r.t&&r.z))throw Error()
- await kv('book',x);D=x;index();quiz=null
- }else{if(x.hiyori!==1)throw Error();merge(x.events);save()}
- if(book&&route!=='home')go('home');else render();toast(book?'教材导入成功 · 80 课与 13 篇':'进度已合并')
- }catch{toast('导入失败，请选择对应的教材或进度 JSON 文件')}}
+ if(x.hiyori!==1)throw Error();merge(x.events);save()
+ render();toast('进度已合并')
+ }catch{toast('导入失败，请选择进度备份 JSON 文件')}}
  f.click()
 }
 function merge(batch){
@@ -269,7 +294,7 @@ function merge(batch){
  recalc()
 }
 let cloud=null,statusText='未连接 · 仅保存在本机',job,busy=false
-function cloudPanel(){return `<details><summary>跨设备同步 · ${esc(statusText)}</summary><p>仅同步进度、收藏与笔记。每台设备需单独导入教材。仅连接你自己的 Supabase 项目。</p>
+function cloudPanel(){return `<details><summary>跨设备同步 · ${esc(statusText)}</summary><p>仅同步进度、收藏与笔记。教材自动加载。仅连接你自己的 Supabase 项目。</p>
  ${cloud?`<p>${esc(cloud.url)}</p>${btn('立即同步','sync(true)')} ${btn('断开本机','disconnect()')}`:`<p class="sub">在自己的项目运行 <a href="cloud.sql">cloud.sql</a> 并创建邮箱用户。请勿填写管理员密钥。在同一设备上请只用一个账号。</p><input id="url" placeholder="https://项目编号.supabase.co"><input id="key" placeholder="sb_publishable_…"><input type="email" id="email" placeholder="账号邮箱"><input type="password" id="pass" placeholder="账号密码">${btn('登录并合并本机记录','connect()','primary')}`}</details>`}
 async function send(c,path,data,token){
  let res=await fetch(c.url+path,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data),signal:AbortSignal.timeout(20000)})
