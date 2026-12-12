@@ -12,23 +12,23 @@ function star(k){return '<button aria-label="收藏视频" class="bare '+(S.item
 function favorite(el,k){let r=item(k);r.fav=!r.fav;save();el.outerHTML=star(k);if(route==='fav')render();toast(r.fav?'已收藏':'已移出收藏')}
 function card(v){
  let k=key(v),r=S.items[k]||{},a='#watch/'+k
- return `<article class="card"><div class="between"><span><span class="tag">${esc(v.cat)}</span> <small>${esc(v.src)} · ${label(v)}</small></span>${star(k)}</div><a href="${a}">${'<img loading="lazy" alt="" src="https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg" onerror="this.hidden=true">'}<h3>${esc(v.t)}</h3></a><div class="between"><small>${r.done?'✓ 已完成　':r.pos?'继续 '+clock(r.pos)+'　':''}${v.len?clock(v.start||0)+' – '+clock((v.start||0)+v.len)+'　·　'+clock(v.len):esc(v.pub)+' 发布'}${r.due?' · 复习 '+r.due.slice(5):''}</small><a aria-label="进入练习" class="play" href="${a}">${icon(5,true)}</a></div></article>`
+ return `<article class="card"><div class="between"><span><span class="tag">${esc(v.cat)}</span> <small>${esc(v.src)} · ${label(v)} · ${bundled(v)?'逐句稿 '+bundled(v).length+' 句':'仅播放器字幕'}</small></span>${star(k)}</div><a href="${a}">${'<img loading="lazy" alt="" src="https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg" onerror="this.hidden=true">'}<h3>${esc(v.t)}</h3></a><div class="between"><small>${r.done?'✓ 已完成　':r.pos?'继续 '+clock(r.pos)+'　':''}${v.len?clock(v.start||0)+' – '+clock((v.start||0)+v.len)+'　·　'+clock(v.len):esc(v.pub)+' 发布'}${r.due?' · 复习 '+r.due.slice(5):''}</small><a aria-label="进入练习" class="play" href="${a}">${icon(5,true)}</a></div></article>`
 }
 function home(){
- let d=log(),i=index(),live=Object.keys(feed.days).filter(x=>x<=day()&&feed.days[x].some(valid)).sort().pop(),a=(feed.days[live]||[]).filter(valid),extras=(feed.pool||[]).filter(valid).slice(0,6),next=[...a,...extras].find(v=>!S.items[key(v)]?.done),n=due().length
- return `<section class="hero"><div><div class="eyebrow">毎日の日本語　/　DAY ${String(i+1).padStart(2,'0')}</div><h1>${Math.floor(d.sec/60)} <span style="font-size:.46em">/ 30 分钟</span></h1><p>今天已完成 ${d.done.length} 段　·　待复习 ${n} 段</p><div class="bar"><i style="width:${Math.min(100,d.sec/18)}%"></i></div><a class="btn hot" href="${next?'#watch/'+key(next):'#library'}">${icon(5,true)} ${next?(S.items[key(next)]?.pos?'继续学习':'开始学习'):'浏览视频库'}</a></div><img src="bay.svg" alt="夕阳下的濑户内海与大桥"></section>
- <div class="between"><h2>${live===day()?'今日精选':'最近一期'} · 日语字幕</h2><small>${live||''}　${clock(a.reduce((s,x)=>s+x.len,0))}</small></div>
+ let d=log(),i=index(),live=Object.keys(feed.days).filter(x=>x<=day()&&feed.days[x].some(valid)).sort().pop(),a=bundle?lessonToday():(feed.days[live]||[]).filter(valid),extras=bundle?Object.values(videos).filter(v=>bundled(v)&&!a.includes(v)).slice(0,6):(feed.pool||[]).filter(valid).slice(0,6),next=[...a,...extras].find(v=>!S.items[key(v)]?.done),n=due().length
+ return `${packError?'<p class="panel">'+packError+'</p>':''}<section class="hero"><div><div class="eyebrow">毎日の日本語　/　DAY ${String(i+1).padStart(2,'0')}</div><h1>${Math.floor(d.sec/60)} <span style="font-size:.46em">/ 30 分钟</span></h1><p>今天已完成 ${d.done.length} 段　·　待复习 ${n} 段</p><div class="bar"><i style="width:${Math.min(100,d.sec/18)}%"></i></div><a class="btn hot" href="${next?'#watch/'+key(next):'#library'}">${icon(5,true)} ${next?(S.items[key(next)]?.pos?'继续学习':'开始学习'):'浏览视频库'}</a></div><img src="bay.svg" alt="夕阳下的濑户内海与大桥"></section>
+ <div class="between"><h2>${bundle?(packDay<bundle.plan.length?'今日逐句精听':'循环复习'):'日语字幕'}</h2><small>${bundle?(packDay%bundle.plan.length+1)+' / '+bundle.plan.length:(live||'')}　${clock(a.reduce((s,x)=>s+x.len,0))}</small></div>
  ${a.length?list(a):'正在读取字幕片单…'}
- <p class="muted">已检查日语字幕轨。自动字幕可能有误，播放器内可用 CC 开关字幕。</p>
- <div class="between"><h2>更多日语字幕视频</h2><a href="#library" class="link">查看全部 →</a></div>
+ <p class="muted">${bundle?'已自动载入 '+Object.keys(bundle.lines).length+' 条视频的逐句稿 · 18 组轮换。':'如有专用链接，请用它开启逐句稿。'}自动字幕可能有误，播放器内可用 CC 开关字幕。</p>
+ <div class="between"><h2>${bundle?'更多逐句精听':'更多日语字幕视频'}</h2><a href="#library" class="link">查看全部 →</a></div>
  ${list(extras)}`
 }
 function lib(){
  let cats=[...new Set(Object.values(videos).map(v=>v.cat))]
- return `<h1>视频库</h1><input type="search" placeholder="搜索标题、节目或频道" value="${esc(q)}" oninput="q=this.value;results()"><div class="tab">${['',...cats].map((c,i)=>`<button class="${c===cat?'on':''}" onclick="cat=this.dataset.c;this.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));this.classList.add('on');results()" data-c="${esc(c)}">${esc(c||'全部')}</button>`).join('')}</div><div class="row"><select onchange="sel=this.value;results()"><option value="">所有日期</option>${Object.keys(feed.days).filter(x=>x<=day()).sort().reverse().map(d=>`<option ${sel===d?'selected':''}>${d}</option>`).join('')}</select><label><input type="checkbox" ${only?'checked':''} onchange="only=this.checked;results()"> 排除自动字幕</label></div><section id="results"></section>`
+ return `<h1>视频库</h1>${bundle?'<label><input type="checkbox" '+(onlyText?'checked':'')+' onchange="onlyText=this.checked;results()"> 只看已配逐句稿</label>':''}<input type="search" placeholder="搜索标题、节目或频道" value="${esc(q)}" oninput="q=this.value;results()"><div class="tab">${['',...cats].map((c,i)=>`<button class="${c===cat?'on':''}" onclick="cat=this.dataset.c;this.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));this.classList.add('on');results()" data-c="${esc(c)}">${esc(c||'全部')}</button>`).join('')}</div><div class="row"><select onchange="sel=this.value;results()"><option value="">所有日期</option>${Object.keys(feed.days).filter(x=>x<=day()).sort().reverse().map(d=>`<option ${sel===d?'selected':''}>${d}</option>`).join('')}</select><label><input type="checkbox" ${only?'checked':''} onchange="only=this.checked;results()"> 排除自动字幕</label></div><section id="results"></section>`
 }
-function results(){let a=Object.values(videos).filter(v=>(!cat||v.cat===cat)&&(!only||!v.auto)&&(!sel||v.date===sel)&&[v.t,v.src].join(' ').toLowerCase().includes(q.trim().toLowerCase()));$('#results').innerHTML='<p class="muted">'+a.length+' 段 · 已筛选日语字幕轨</p>'+list(a.slice(0,limit))+(a.length>limit?'<button onclick="limit+=30;results()">加载更多</button>':'')}
-let limit=30
+function results(){let a=Object.values(videos).filter(v=>(!bundle||!onlyText||bundled(v))&&(!cat||v.cat===cat)&&(!only||!v.auto)&&(!sel||v.date===sel)&&[v.t,v.src].join(' ').toLowerCase().includes(q.trim().toLowerCase()));$('#results').innerHTML='<p class="muted">'+a.length+' 段 · 已筛选日语字幕轨</p>'+list(a.slice(0,limit))+(a.length>limit?'<button onclick="limit+=30;results()">加载更多</button>':'')}
+let limit=50,onlyText=true
 function review(){return `<h1>复习计划</h1><p>从加入当天起，第 1、3、7、15、30 天重听。点击「没听清」重新开始。</p><div class="tab"><button class="${!reviewAll?'on':''}" onclick="reviewAll=false;render()">今日到期 · ${due().length}</button><button class="${reviewAll?'on':''}" onclick="reviewAll=true;render()">全部计划</button></div>`+list((reviewAll?Object.keys(S.items).filter(k=>S.items[k].due):due()).sort((a,b)=>S.items[a].due.localeCompare(S.items[b].due)).map(k=>videos[k]).filter(Boolean))}
 function schedule(ok){
  let r=item(current),n=ok?(r.stage||0)+1:0
@@ -105,6 +105,7 @@ function render(){
  if(route==='library')results();if(route==='me')detail(day());window.scrollTo(0,0)
 }
 async function init(){
+ await openPack()
  let get=async u=>{let r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(8500)});if(!r.ok)throw Error();return r.json()}
  try{try{localStorage.removeItem('hiyori.feed');feed=JSON.parse(localStorage.getItem('hiyori.ja'))||feed}catch{}if(feed.schema!==2)feed=await get('sources.json');data();save();render()}catch{return main.innerHTML='片单加载失败，请联网后 <button onclick="location.reload()">重试</button>'}
  let raw='https://raw.githubusercontent.com/zy1978242034-a11y/rice-calculator/main/japanese/feed.json'

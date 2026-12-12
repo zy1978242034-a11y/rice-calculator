@@ -27,7 +27,7 @@ function deck(v){return `<section class="deck">
 <div class="between"><b>日语逐句稿</b><small id="cueInfo"></small><button id="followBtn" onclick="setFollow(!follow)">自动跟随</button></div>
 <div id="cueBox" lang="ja" onwheel="setFollow(false)" ontouchmove="setFollow(false)"></div>
 <div class="transport" id="cueNav"><button onclick="jumpCue(activeCue-1)">上一句</button><button id="repeatBtn" onclick="loopLine()">单句循环</button><button onclick="jumpCue(activeCue+1)">下一句</button></div>
-<details id="loadText"><summary>导入或替换逐句稿</summary>
+<details id="loadText"><summary>自定义逐句稿（可选）</summary>
 <p class="muted">在 <a class="link" href="${target(v,0)}" target="_blank" rel="noopener">YouTube 原站 ↗</a> 展开简介，选择「显示文字记录 / 文字起こしを表示」，复制带时间的日文，或选择本机字幕。只保存在当前浏览器。</p>
 <div class="row"><button onclick="pasteText()">粘贴并同步</button><label class="btn">选字幕文件<input type="file" hidden accept=".srt,.vtt,.txt" onchange="loadFile(this.files[0])"></label></div>
 <textarea id="cueRaw" placeholder="0:01 今日は…&#10;0:05 それでは…" rows="3"></textarea><button class="primary" onclick="putText($('#cueRaw').value)">载入全文</button>
@@ -56,11 +56,13 @@ function putText(t){
 function mountCues(v){
  let a=[]
  try{a=JSON.parse(localStorage.getItem('ja.cue.'+v.id)||'[]')}catch{}
+ if(!a.length)a=lessonRows(v)
  showCues(a)
+ if(a.length&&bundled(v))$('#cueInfo').textContent=a.length+' 句 · 已就绪'
 }
 function showCues(a){
  cues=a;activeCue=-1;repeatCue=-1;seekUntil=0;follow=true
- $('#cueBox').innerHTML=a.map((r,i)=>'<button class="cue" onclick="jumpCue('+i+')"><small>'+clock(r.s)+'</small><span>'+esc(r.t)+'</span></button>').join('')||'<p class="muted">视频内可用 CC。下方逐句稿需先导入带时间码的字幕。</p>'
+ $('#cueBox').innerHTML=a.map((r,i)=>'<button class="cue" onclick="jumpCue('+i+')"><small>'+clock(r.s)+'</small><span>'+esc(r.t)+'</span></button>').join('')||'<p class="muted">本片只有播放器内的 CC 字幕。可在视频库选择标有「逐句稿」的视频。</p>'
  $('#cueInfo').textContent=a.length?a.length+' 句':''
  $('#cueNav').hidden=$('#followBtn').hidden=!a.length
  $('#repeatBtn').classList.remove('on');setFollow(true);syncDeck()
@@ -88,4 +90,34 @@ function syncDeck(){
  if(!cues.length||Date.now()<seekUntil)return
  if(repeatCue>=0&&playing&&p>=cues[repeatCue].e-.03)return goSecond(cues[repeatCue].s,true)
  setActive(p)
+}
+
+let bundle=null,packError='',packDay=0
+async function openPack(){
+ const link=location.hash.match(/^#read\/([a-f0-9]{32})$/)
+ let token=link?.[1]
+ if(link)history.replaceState(null,'',location.pathname+location.search+'#home')
+ try{
+  token=token||localStorage.getItem('hiyori.access4')
+  if(!token)return
+  const response=await fetch('./lessons-v4.txt',{signal:AbortSignal.timeout(20000)})
+  if(!response.ok)throw Error('download')
+  const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0))
+  const cryptoKey=await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
+  const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},cryptoKey,bytes.slice(12))
+  bundle=JSON.parse(new TextDecoder().decode(result))
+  let d=localStorage.getItem('hiyori.opened4')||day()
+  packDay=Math.max(0,Math.floor((Date.parse(day())-Date.parse(d))/86400000))
+  localStorage.setItem('hiyori.access4',token);localStorage.setItem('hiyori.opened4',d)
+ }catch{packError=bundle?'浏览器未保存访问权限，请保留专用链接。':'逐句稿未能载入，请联网后重试专用链接。'}
+}
+function bundled(v){return bundle?.lines?.[v.id]}
+function lessonRows(v){
+ let lines=bundled(v)
+ if(!lines)return []
+ return lines.map(([s,t],i)=>({s,t,e:lines[i+1]?.[0]??v.len}))
+}
+function lessonToday(){
+ const a=bundle.plan[packDay%bundle.plan.length]
+ return a.map(id=>videos[id+'_0']).filter(Boolean)
 }
