@@ -53,7 +53,9 @@ function go(x){if(location.hash==='#'+x)render();else location.hash=x}
 window.onhashchange=()=>render()
 function render(top=true){
  halt();day!==date()&&recalc()
- route=location.hash.slice(1)||'home'
+ const dest=location.hash.slice(1)||'home'
+ if(dest!==route){opt.hideJP=false;opt.hideCN=false}
+ route=dest
  let [r,a,b]=route.split('/'),tab=map[a]?.u?.[0]||a
  sounds=[];if(r!=='quiz')quiz=null;let nav=['home','U','G','practice','me']
  $('nav').innerHTML=nav.map((k,i)=>link(icon(i)+['今日','素材','语法','复习','我的'][i],k,(k===(r==='card'||r==='unit'||r==='study'?tab:r==='quiz'?'practice':r))?'chosen':'')).join('')
@@ -62,8 +64,8 @@ function render(top=true){
  V.innerHTML=(fn[Object.hasOwn(fn,r)?r:'home']()||'')
  if(top)scrollTo(0,0)
  if(pack?.remote&&['study','card','single','quiz'].includes(r)){
- let part=pack.idx[sounds.find(x=>pack.idx[x])]?.[0]
- if(part!==undefined)chunk(part).catch(()=>{})
+ let parts=[...new Set(sounds.map(x=>pack.idx[x]?.[0]).filter(x=>x!==undefined))]
+ for(let i of parts.slice(0,3))chunk(i).catch(()=>{})
  }
  if(r==='search'){$('#query').focus();results()}
  if(r==='quiz'&&quiz&&quiz.mode==='listen'&&!quiz.show)play([answer()[0]])
@@ -99,7 +101,7 @@ function unit(a){
 function exercises(n){return [n,n+1].map(x=>paper([x,D.pages[x]])).join('')}
 let sounds=[]
 function audioButton(s){let i=sounds.push(s)-1;return btn(icon(6),`play([sounds[${i}]])`,'flat')}
-function example([jp,cn,,k]){return `<div class="ex">${audioButton(jp)}<div lang="ja" class="jp">${opt.hideJP?'••••••':esc(jp)}</div>${k&&opt.kana?`<small>${esc(k)}</small>`:''}${cn&&!opt.hideCN?`<div class="sub">${esc(cn)}</div>`:''}</div>`}
+function example([jp,cn,,k]){return `<div class="ex">${audioButton(jp)}<div lang="ja" class="jp">${opt.hideJP?btn('点此查看日文','this.replaceWith(this.nextElementSibling.textContent)','link')+'<span hidden>'+esc(jp)+'</span>':esc(jp)}</div>${k&&opt.kana&&!opt.hideJP?`<small>${esc(k)}</small>`:''}${cn&&!opt.hideCN?`<div class="sub">${esc(cn)}</div>`:''}</div>`}
 function related(r){
  let g=r.u[0]==='G',rel=[]
  const tokens=t=>t.split('：')[0].split(/[／・→]/).filter(x=>x.length>=2&&/[ぁ-ん]/.test(x))
@@ -113,7 +115,7 @@ function card(id,learn=false){
  return `<div class="between">${back()}${link(esc(r.u)+' · '+esc(u.t),'unit/'+r.u,'link')}${btn(st(r).star?'★':'☆',`log('star','${id}',!stats['${id}']?.star);render(false)`)}</div>
  <article class="panel">${mono(id+'　/　'+r.h+(r.p?'　P.'+r.p:''))}<h1 lang="ja">${esc(r.t)} ${g?'':audioButton(r.t)}</h1>
  <p class="sub">${g?'接续　':'读音　'}${esc(r.k)}</p><p>${esc(r.z)}</p>
- <div class="row">${btn('▶ 连读',`speakCard('${id}')`)}${btn('循环',`speakCard('${id}',true)`)}${btn(opt.hideJP?'显示日文':'盲听',"toggle('hideJP')")}${btn(opt.hideCN?'显示中文':'隐藏中文',"toggle('hideCN')")}</div>
+ <div class="row">${btn('▶ 连读',`speakCard('${id}')`)}${btn('循环',`speakCard('${id}',true)`)}${btn(opt.hideJP?'恢复日文':'隐藏日文',"toggle('hideJP')")}${btn(opt.hideCN?'显示中文':'隐藏中文',"toggle('hideCN')")}</div>
  ${r.e.map((e,k)=>(e[2]&&e[2]!==r.e[k-1]?.[2]?`<h3 class="rust">${esc(e[2])}</h3>`:'')+example(e)).join('')}
  ${r.plus?'<h3>拓展例句</h3>'+example(r.plus):''}${r.diff?`<h3>辨析与易错</h3>${esc(r.diff)}`:''}
  </article>${learn?`<strong>能独立说出来吗？</strong><div class="grid">${['不会','模糊','掌握','熟练'].map((s,i)=>btn(s,`rate('${id}',${i})`,i>1?'primary':'')).join('')}</div>`:link(seen(r)?'重新评估掌握程度':'加入学习并自评','single/'+id,'primary wide')}
@@ -190,20 +192,25 @@ function chunk(i){
  if(!chunks.has(i)){
  if(chunks.size>=4)chunks.delete(chunks.keys().next().value)
  let pending=fetch('./media/'+i+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(e=>{chunks.delete(i);throw e})
- chunks.set(i,pending)
+ chunks.set(i,pending);pending.then(data=>{pending.ready=data},()=>{})
  }
  return chunks.get(i)
 }
-let ctx,source
-function unlock(){
- if(!pack?.remote)return
- try{ctx??=new (window.AudioContext||window.webkitAudioContext)()
- if(ctx.state!=='running')ctx.resume().catch(()=>{})}catch{}
+function mediaMode(){
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 }
-document.addEventListener('click',unlock,true)
+function showPlayer(i,total){
+ let box=$('#player')
+ box.style.cssText='width:min(94vw,390px);background:var(--tile);padding:8px 12px;border-radius:16px;box-shadow:0 3px 20px #0003;border:1px solid var(--line)'
+ box.innerHTML='<div class="between"><small id="track">正在加载 '+(i+1)+' / '+total+'</small>'+btn('关闭','halt()','flat')+'</div>'
+ mp.controls=true;mp.preload='auto';mp.playsInline=true;mp.muted=false;mp.volume=1
+ mp.style.cssText='display:block;width:100%;height:44px'
+ box.append(mp)
+}
 let seq=0,sleep,utter,watch,clipURL,pack,mp=new Audio()
 function halt(){
- ++seq;if(source){source.onended=null;try{source.stop()}catch{}source=null};clearTimeout(sleep);clearTimeout(watch);mp.onended=mp.onerror=null;mp.pause()
+ ++seq;clearTimeout(sleep);clearTimeout(watch);mp.onended=mp.onerror=mp.onplaying=null;mp.pause()
+ $('#player').removeAttribute('style')
  if(clipURL){URL.revokeObjectURL(clipURL);clipURL=null}
  if(utter)window.speechSynthesis?.cancel()
  utter=null;$('#player').innerHTML=''
@@ -215,32 +222,32 @@ function play(l,times=1){
  if(n!==seq)return
  let s=l[i%l.length],range=pack?.idx[s],turn=i
  function valid(){return n===seq&&i===turn}
- function finish(){if(!valid())return;clearTimeout(watch);if(++i<l.length*times)sleep=setTimeout(run,opt.gap*1000);else halt()}
+ function finish(){if(!valid())return;clearTimeout(watch);if(++i<l.length*times){if($('#track'))$('#track').textContent='下一句 · '+opt.gap+' 秒后播放';sleep=setTimeout(run,opt.gap*1000)}else halt()}
  function fail(){if(!valid())return;halt();toast(range?'音频未启动，请点按喇叭重试':'本段无录音，系统朗读未启动')}
  $('#player').innerHTML=btn('■ 停止 · '+(i+1)+'/'+l.length,'halt()','primary')
  if(range){
+ mediaMode()
+ showPlayer(i,l.length*times)
  let clip
  if(pack.remote){
- unlock()
  try{
- let buf=await chunk(range[0])
+ let pending=chunk(range[0])
+ let buf=pending.ready || await pending
  if(!valid())return
- let frame=buf.slice(range[1],range[2])
- clip=new Blob([frame],{type:'audio/mpeg'})
- if(ctx?.state==='running'){
- let decoded=await ctx.decodeAudioData(frame)
- if(!valid())return
- source=ctx.createBufferSource();source.buffer=decoded;source.playbackRate.value=opt.rate
- source.connect(ctx.destination);source.onended=finish;source.start();return
- }
- }catch{if(!valid())return;if(!clip){halt();toast('本段音频暂时无法加载，请联网后重试');return}}
+ clip=new Blob([buf.slice(range[1],range[2])],{type:'audio/mpeg'})
+ }catch{if(valid()){halt();toast('音频加载失败，请联网重试')}return}
  }else clip=pack.blob.slice(range[0],range[1],'audio/mpeg')
  if(clipURL)URL.revokeObjectURL(clipURL)
  clipURL=URL.createObjectURL(clip)
- mp.src=clipURL;mp.playbackRate=opt.rate;mp.onended=finish;mp.onerror=fail
- mp.play().catch(fail);return
+ mp.src=clipURL;mp.defaultPlaybackRate=opt.rate;mp.playbackRate=opt.rate
+ mp.onended=finish
+ function prompt(){if(valid()&&$('#track'))$('#track').textContent='请点下方 ▶ 播放 · '+(i+1)+' / '+l.length*times}
+ mp.onplaying=()=>{if(valid()&&$('#track'))$('#track').textContent='播放中 · '+(i+1)+' / '+l.length*times}
+ mp.onerror=()=>{if(valid()&&$('#track'))$('#track').textContent='音频无法解码，请到「我的」测试'}
+ try{await mp.play()}catch{prompt()}
+ return
  }
- if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return fail()
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return fail()
  let u=utter=new SpeechSynthesisUtterance(s);u.lang='ja-JP';u.rate=opt.rate
  let voices=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang)),voice=voices.find(v=>v.localService)||voices[0]
  if(voice)u.voice=voice
@@ -256,12 +263,18 @@ async function resetStudy(){
  await kv('events',kept);events=kept;quiz=null;recalc();halt();go('home');toast('已从第一组开始，教材、收藏和笔记已保留')
 }
 function audioOptions(){
- return `<section class="panel"><h3>${pack?.remote?'有声教材 · 已集成':'日语朗读'}</h3><p class="sub">音频按需加载。浏览器可能清理缓存，首次播放请保持联网。</p>
- <div class="row">${btn('试听日语', "play(['予定を立てる'])")}</div>
+ return `<section class="panel"><h3>${pack?.remote?'有声教材 · 原生播放 4.0':'日语朗读'}</h3><p class="sub">原生播放器测试 · 名前さえ知らない。若听不到，请检查媒体音量、静音开关和蓝牙输出。</p><audio controls preload="none" style="width:100%" src="./sample.mp3"></audio><p class="sub">下方按钮测试教材音频。</p>
+ <div class="row">${btn('试听日语', "play(['名前さえ知らない。'])")}</div>
   <p>${btn('仅清除本机学习记录',"if(confirm('清除本机学习历史、错题和复习安排？'))resetStudy()",'link')}</p></section>`
 }
 function speakCard(id,loop){let r=map[id];play(r.e.map(e=>e[0]).concat(r.plus?[r.plus[0]]:[]),loop?opt.repeat:1)}
-function toggle(k){opt[k]=!opt[k];kv('config',opt);render(false)}
+function toggle(k){
+ opt[k]=!opt[k]
+ if(k==='hideJP'&&opt.hideJP)opt.hideCN=false
+ if(k==='hideCN'&&opt.hideCN)opt.hideJP=false
+ kv('config',{...opt,hideJP:false,hideCN:false})
+ render(false)
+}
 function setting(k,t,options){return `<label class="between bar">${t}<select onchange="opt['${k}']=+this.value;kv('config',opt)">${options.map(v=>`<option ${opt[k]===v?'selected':''}>${v}</option>`).join('')}</select></label>`}
 function me(){
  let dates=Object.keys(days).filter(d=>days[d].s+days[d].g+days[d].q+days[d].rev+days[d].test>0).sort()
@@ -359,7 +372,7 @@ function groupPage(id){
  return `<div class="between">${back()}${link(esc(u.t),'unit/'+r.u,'link')}</div>${mono(r.u+' · 第 '+(a.n+1)+' 组 · '+l.length+(g?' 个专题':' 个搭配'))}<h1>${esc(a.title)}</h1>
  ${note?'<p class="note">'+esc(note)+'</p>':''}
  <div class="panel">${l.map(x=>`<p><b lang="ja">${esc(x.t)}</b>　${g?'':audioButton(x.t)}<small>${esc(g?x.k:x.z)}</small></p>`).join('')}</div>
- <div class="row">${btn('▶ 整组连读',`readGroup('${r.id}')`,'primary')}${btn('循环',`readGroup('${r.id}',true)`)}${btn(opt.hideJP?'显示日文':'盲听',"toggle('hideJP')")}${btn(opt.hideCN?'显示中文':'隐藏中文',"toggle('hideCN')")}</div>
+ <div class="row">${btn('▶ 整组连读',`readGroup('${r.id}')`,'primary')}${btn('循环',`readGroup('${r.id}',true)`)}${btn(opt.hideJP?'恢复日文':'隐藏日文',"toggle('hideJP')")}${btn(opt.hideCN?'显示中文':'隐藏中文',"toggle('hideCN')")}</div>
  ${l.map((x,i)=>`<article class="panel"><div class="between">${mono(x.id+(x.p?' · P.'+x.p:''))}${link('单条详情 ›','card/'+x.id,'link')}</div><h2 style="margin-top:.25em">${esc(x.t)} ${g?'':audioButton(x.t)}</h2><small>${esc(x.k)}</small>${g?'<p>'+esc(x.z)+'</p>':''}
  ${x.e.map((e,k)=>(e[2]&&e[2]!==x.e[k-1]?.[2]?'<h3 class="rust">'+esc(e[2])+'</h3>':'')+example(e)).join('')}${x.plus?example(x.plus):''}${x.diff?'<p class="note">'+esc(x.diff)+'</p>':''}</article>`).join('')}
  <h2>整组回忆</h2><p>合上例句，试着把下面的提示用日语说出来。</p>
