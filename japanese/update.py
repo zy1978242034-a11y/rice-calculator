@@ -35,11 +35,13 @@ def check(v):
         if not match:return None
         player=json.JSONDecoder().raw_decode(page[match.end():])[0]
         status=player['playabilityStatus']
-        info=player['videoDetails']
+        if status.get('status')!='OK':
+            print('Unavailable metadata',status.get('status'));return None
+        info=player.get('videoDetails',{})
         if status.get('status')!='OK' or status.get('playableInEmbed') is not True or info['videoId']!=v['id'] or info.get('isLive'):return None
         seconds=int(info['lengthSeconds'])
         if not 100<=seconds<=2100:return None
-        tracks=player['captions']['playerCaptionsTracklistRenderer']['captionTracks']
+        tracks=player.get('captions',{}).get('playerCaptionsTracklistRenderer',{}).get('captionTracks',[])
         ja=[t for t in tracks if t.get('languageCode','').split('-')[0]=='ja' and t.get('baseUrl')]
         if not ja:return None
         return dict(v,len=seconds,lang='ja',auto=all(t.get('kind')=='asr' for t in ja),checked=date)
@@ -56,9 +58,13 @@ if __name__=='__main__':
         rows=[g[i] for i in range(15) for g in groups if len(g)>i]
         todo={x['id']:x for x in rows if x['id'] not in seen}
         old=feed['pool']
+        for v in json.loads(Path('sources.json').read_text())['pool']:
+            if v.get('lang')=='ja' and v.get('checked') and v['id'] not in seen:
+                seen.add(v['id']);old.append(v);todo.pop(v['id'],None)
         tests=list(todo.values())[:21]+old[:6]
         good=[x for x in ex.map(check,tests) if x]
-    pool=good+old[6:] if good else old
+    pool=good+[x for x in old if x['id'] not in {y['id'] for y in good}]
+    if not good:print('::warning::No new Japanese tracks verified. Using previously checked videos only.')
     seen.update(x['id'] for x in good)
     if not feed['days'].get(date):
         selected=choose(good) if sum(v['len'] for v in good)>=1700 else choose(pool)
