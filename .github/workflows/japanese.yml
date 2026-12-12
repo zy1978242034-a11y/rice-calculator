@@ -1,0 +1,29 @@
+name: Japanese video updates
+on:
+  schedule:
+    - cron: '37 20 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['japanese/update.py', 'japanese/sources.json', '.github/workflows/japanese.yml']
+    branches: [main]
+permissions:
+  contents: write
+concurrency: japanese-daily
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh public video index
+        run: |
+          if [ ! -f japanese/update.py ]; then exit 0; fi
+          cd japanese
+          python3 update.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add feed.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Japanese listening feed"
+            git push origin HEAD:main
+          fi
