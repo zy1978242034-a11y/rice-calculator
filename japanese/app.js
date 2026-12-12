@@ -41,15 +41,15 @@ function marks(r){return r.marks.map((x,i)=>`<p class="notes"><button onclick="s
 function removeMark(i){let r=item(current);r.marks.splice(i,1);save();$('#marks').innerHTML=marks(r)}
 function target(v,p){return 'https://www.youtube.com/watch?v='+v.id+'&t='+p+'s&cc_lang_pref=ja&cc_load_policy=1'}
 function frame(){return '<div id="player"></div>'}
-function seek(p){let v=videos[current];item(current).pos=p;save();$('#pt').value=clock(p);$('#out').href=target(v,p);if(yt?.seekTo)yt.seekTo(p,true);window.scrollTo(0,0)}
+function seek(p){cancelLoop();let v=videos[current];item(current).pos=p;save();$('#pt').value=clock(p);$('#out').href=target(v,p);if(yt?.seekTo)yt.seekTo(p,true);window.scrollTo(0,0)}
 function startYT(){
  let k=current,v=videos[k];if(!v||!$('#player')||!window.YT?.Player||yt)return
- yt=new YT.Player('player',{videoId:v.id,playerVars:{start:item(k).pos||0,cc_lang_pref:"ja",cc_load_policy:1,hl:"ja",playsinline:1,rel:0},events:{onReady:()=>{ytReady=true},onStateChange:e=>{if(current!==k)return;if(e.data===1)startClock(true);else if(timer===2)stopClock()},onError:()=>{stopClock();toast('嵌入播放受限，请打开原站或换片')}}})
+ yt=new YT.Player('player',{videoId:v.id,playerVars:{start:item(k).pos||0,cc_lang_pref:"ja",cc_load_policy:1,hl:"ja",playsinline:1,rel:0},events:{onReady:()=>{if(current===k)ytReady=true},onStateChange:e=>{if(current!==k)return;if(e.data===1)startClock(true);else if(timer===2)stopClock()},onError:()=>{stopClock();toast('嵌入播放受限，请打开原站或换片')}}})
 }
 window.onYouTubeIframeAPIReady=startYT
 function watch(v){
  let k=key(v),r=item(k),p=r.pos||v.start||0
- return `<div class="lesson"><div class="between"><a href="#home">‹ 今日学习</a>${star(k)}</div><h1>${esc(v.t)}</h1><div class="screen">${frame(v,p)}</div>
+ return `<div class="lesson"><div class="between"><a href="#home">‹ 今日学习</a>${star(k)}</div><h1>${esc(v.t)}</h1><div class="screen">${frame(v,p)}</div>${deck(v)}
  <div class="between"><p class="muted">${esc(v.src)} · ${label(v)+' · '+esc(v.checked)+' 核验'}${v.len?' · '+clock(v.start||0)+' – '+clock((v.start||0)+v.len):''}</p><a id="out" target="_blank" rel="noopener" class="link" href="${target(v,p)}">打开原站 ↗</a></div>
  <div class="row"><button id="clockBtn" class="primary" onclick="timer?stopClock():startClock(false)">开始计时</button><b id="elapsed">${clock(r.sec||0)}</b><button onclick="complete()">${r.done?'完成重听':'完成本段'}</button><a href="#library" class="btn">换片</a></div>
  <p class="muted">已请求开启日语字幕。若未显示，请点播放器设置 → 字幕 → 日本語。播放时自动计时，切到后台暂停。外站观看后可补记。</p>
@@ -100,7 +100,7 @@ function render(){
  let [path,k]=location.hash.slice(1).split('/');route=tabs.includes(path)||path==='watch'&&videos[k]?path:'home'
  $('#date').textContent=day().slice(5).replace('-',' 月 ')+' 日'
  $('nav').innerHTML=tabs.map((s,i)=>`<a class="${route===s?'active':''}" href="#${s}">${icon(i)}${labels[i]}</a>`).join('')
- if(route==='watch'){current=k;main.innerHTML=watch(videos[k]);{if(!$('#api')){let el=document.createElement('script');el.id='api';el.src='https://www.youtube.com/iframe_api';document.head.append(el)}startYT()}}
+ if(route==='watch'){current=k;main.innerHTML=watch(videos[k]);mountCues(videos[k]);{if(!$('#api')){let el=document.createElement('script');el.id='api';el.src='https://www.youtube.com/iframe_api';document.head.append(el)}startYT()}}
  else main.innerHTML=({home,library:lib,fav:()=>'<h1>我的收藏</h1><p>打开视频查看保存的难句和时间点。</p>'+list(Object.values(videos).filter(v=>S.items[key(v)]?.fav)),review,me})[route]()
  if(route==='library')results();if(route==='me')detail(day());window.scrollTo(0,0)
 }
@@ -113,7 +113,7 @@ async function init(){
   for(let r of results)if(r.value?.schema===2&&r.value.days&&r.value.updated>=(feed.updated||''))feed=r.value
   try{localStorage.setItem('hiyori.ja',JSON.stringify(feed))}catch{};data();if(route!=='watch'||!current)render()
  }
- window.addEventListener('hashchange',render);setInterval(tick,500)
+ window.addEventListener('hashchange',render);setInterval(tick,500);setInterval(syncDeck,125)
  let last=day();document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClock();else{if(last!==day()||feed.updated!==day()&&route==='home'){last=day();refresh()}if(ytReady&&yt?.getPlayerState?.()===1)startClock(true)}})
  window.addEventListener('pagehide',stopClock)
  await refresh()
