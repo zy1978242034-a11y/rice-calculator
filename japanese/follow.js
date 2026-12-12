@@ -93,23 +93,71 @@ function syncDeck(){
 }
 
 let bundle=null,packError='',packDay=0
-async function openPack(){
- const link=location.hash.match(/^#read\/([a-f0-9]{32})$/)
- let token=link?.[1]
- if(link)history.replaceState(null,'',location.pathname+location.search+'#home')
+const accessName='hiyori.access4'
+function readAccess(raw){
+ let text=String(raw||'').trim()
+ try{text=decodeURIComponent(text)}catch{}
+ return text.match(/(?:^|#read\/)([a-f0-9]{32})(?![a-f0-9])/i)?.[1]?.toLowerCase()
+}
+function savedAccess(){
+ try{let s=readAccess(localStorage.getItem(accessName));if(s)return s}catch{}
+ try{return document.cookie.match(/(?:^|;\s*)hiyori4=([a-f0-9]{32})/i)?.[1]}catch{}
+}
+async function openPack(raw){
+ const link=readAccess(location.hash)
+ const token=raw?readAccess(raw):link||savedAccess()
+ packError=''
+ if(!token){if(raw)packError='请粘贴完整专用链接或 32 位字幕码。';return}
+ let stage='download'
  try{
-  token=token||localStorage.getItem('hiyori.access4')
-  if(!token)return
-  const response=await fetch('./lessons-v4.txt',{signal:AbortSignal.timeout(20000)})
-  if(!response.ok)throw Error('download')
-  const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0))
-  const cryptoKey=await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
-  const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},cryptoKey,bytes.slice(12))
-  bundle=JSON.parse(new TextDecoder().decode(result))
-  let d=localStorage.getItem('hiyori.opened4')||day()
-  packDay=Math.max(0,Math.floor((Date.parse(day())-Date.parse(d))/86400000))
-  localStorage.setItem('hiyori.access4',token);localStorage.setItem('hiyori.opened4',d)
- }catch{packError=bundle?'浏览器未保存访问权限，请保留专用链接。':'逐句稿未能载入，请联网后重试专用链接。'}
+  let bytes
+  for(const url of ['./lessons-v4.txt','./lessons-v4.txt?v=5']){
+   try{
+    let r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(13000)})
+    if(!r.ok)continue
+    let data=await r.text()
+    if(data.trim().length!==703556)continue
+    bytes=Uint8Array.from(atob(data.trim()),c=>c.charCodeAt(0));break
+   }catch{}
+  }
+  if(!bytes)throw Error()
+  stage='key'
+  let k=await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
+  const b=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},k,bytes.slice(12))))
+  if(!b.plan?.length||!b.lines)throw Error()
+  bundle=b
+  let saved=false
+  try{
+   let d=localStorage.getItem('hiyori.opened4')||day()
+   packDay=Math.max(0,Math.floor((Date.parse(day())-Date.parse(d))/86400000))
+   localStorage.setItem(accessName,token);saved=true;localStorage.setItem('hiyori.opened4',d)
+  }catch{}
+  try{
+   document.cookie='hiyori4='+token+'; Path=/rice-calculator/japanese/; Max-Age=31536000; SameSite=Strict; Secure'
+   saved=saved||document.cookie.includes('hiyori4='+token)
+  }catch{}
+  if(!saved)packError='本次已加载。浏览器未允许保存，请保留私密链接。'
+  if(link&&saved)try{history.replaceState(null,'',location.pathname+location.search+'#home')}catch{}
+ }catch{packError=stage==='download'?'未下载到完整字幕包，请联网后重试。':'字幕码与当前包不匹配，或浏览器不支持解密。'}
+}
+function accessPanel(){
+ if(bundle)return
+ let root=document.getElementById('unlock')
+ if(!root){
+  root=document.createElement('section');root.id='unlock';root.className='panel'
+  root.innerHTML='<b>恢复日语逐句稿</b><p class="muted">在此浏览器一次恢复整套 34 条，无需逐条导入。</p><input class="wide" type="text" id="passcode" placeholder="粘贴专用链接或字幕码" autocomplete="off" spellcheck="false" autocapitalize="off" style="font-size:16px;-webkit-text-security:disc"><p><button id="applyPack" class="primary">恢复全部字幕</button></p><small id="packStatus" role="status"></small>'
+  document.querySelector('main').before(root)
+  root.querySelector('button').onclick=async function(){
+   this.disabled=true
+   let field=root.querySelector('input')
+   root.querySelector('small').textContent='正在校验字幕包…'
+   await openPack(field.value.trim()||(!savedAccess()&&!readAccess(location.hash)?' ':undefined))
+   this.disabled=false
+   if(bundle){root.remove();render();toast('已恢复全部 34 条逐句稿')}
+   else root.querySelector('small').textContent=packError
+  }
+ }
+ root.querySelector('small').textContent=packError
 }
 function bundled(v){return bundle?.lines?.[v.id]}
 function lessonRows(v){

@@ -16,10 +16,10 @@ function card(v){
 }
 function home(){
  let d=log(),i=index(),live=Object.keys(feed.days).filter(x=>x<=day()&&feed.days[x].some(valid)).sort().pop(),a=bundle?lessonToday():(feed.days[live]||[]).filter(valid),extras=bundle?Object.values(videos).filter(v=>bundled(v)&&!a.includes(v)).slice(0,6):(feed.pool||[]).filter(valid).slice(0,6),next=[...a,...extras].find(v=>!S.items[key(v)]?.done),n=due().length
- return `${packError?'<p class="panel">'+packError+'</p>':''}<section class="hero"><div><div class="eyebrow">毎日の日本語　/　DAY ${String(i+1).padStart(2,'0')}</div><h1>${Math.floor(d.sec/60)} <span style="font-size:.46em">/ 30 分钟</span></h1><p>今天已完成 ${d.done.length} 段　·　待复习 ${n} 段</p><div class="bar"><i style="width:${Math.min(100,d.sec/18)}%"></i></div><a class="btn hot" href="${next?'#watch/'+key(next):'#library'}">${icon(5,true)} ${next?(S.items[key(next)]?.pos?'继续学习':'开始学习'):'浏览视频库'}</a></div><img src="bay.svg" alt="夕阳下的濑户内海与大桥"></section>
+ return `${bundle&&packError?'<p class="panel">'+packError+'</p>':''}<section class="hero"><div><div class="eyebrow">毎日の日本語　/　DAY ${String(i+1).padStart(2,'0')}</div><h1>${Math.floor(d.sec/60)} <span style="font-size:.46em">/ 30 分钟</span></h1><p>今天已完成 ${d.done.length} 段　·　待复习 ${n} 段</p><div class="bar"><i style="width:${Math.min(100,d.sec/18)}%"></i></div><a class="btn hot" href="${next?'#watch/'+key(next):'#library'}">${icon(5,true)} ${next?(S.items[key(next)]?.pos?'继续学习':'开始学习'):'浏览视频库'}</a></div><img src="bay.svg" alt="夕阳下的濑户内海与大桥"></section>
  <div class="between"><h2>${bundle?(packDay<bundle.plan.length?'今日逐句精听':'循环复习'):'日语字幕'}</h2><small>${bundle?(packDay%bundle.plan.length+1)+' / '+bundle.plan.length:(live||'')}　${clock(a.reduce((s,x)=>s+x.len,0))}</small></div>
  ${a.length?list(a):'正在读取字幕片单…'}
- <p class="muted">${bundle?'已自动载入 '+Object.keys(bundle.lines).length+' 条视频的逐句稿 · 18 组轮换。':'如有专用链接，请用它开启逐句稿。'}自动字幕可能有误，播放器内可用 CC 开关字幕。</p>
+ <p class="muted">${bundle?'已自动载入 '+Object.keys(bundle.lines).length+' 条视频的逐句稿 · 18 组轮换。':'上方可恢复整套逐句稿。'}自动字幕可能有误，播放器内可用 CC 开关字幕。</p>
  <div class="between"><h2>${bundle?'更多逐句精听':'更多日语字幕视频'}</h2><a href="#library" class="link">查看全部 →</a></div>
  ${list(extras)}`
 }
@@ -102,7 +102,7 @@ function render(){
  $('nav').innerHTML=tabs.map((s,i)=>`<a class="${route===s?'active':''}" href="#${s}">${icon(i)}${labels[i]}</a>`).join('')
  if(route==='watch'){current=k;main.innerHTML=watch(videos[k]);mountCues(videos[k]);{if(!$('#api')){let el=document.createElement('script');el.id='api';el.src='https://www.youtube.com/iframe_api';document.head.append(el)}startYT()}}
  else main.innerHTML=({home,library:lib,fav:()=>'<h1>我的收藏</h1><p>打开视频查看保存的难句和时间点。</p>'+list(Object.values(videos).filter(v=>S.items[key(v)]?.fav)),review,me})[route]()
- if(route==='library')results();if(route==='me')detail(day());window.scrollTo(0,0)
+ accessPanel();if(route==='library')results();if(route==='me')detail(day());window.scrollTo(0,0)
 }
 async function init(){
  await openPack()
@@ -114,7 +114,7 @@ async function init(){
   for(let r of results)if(r.value?.schema===2&&r.value.days&&r.value.updated>=(feed.updated||''))feed=r.value
   try{localStorage.setItem('hiyori.ja',JSON.stringify(feed))}catch{};data();if(route!=='watch'||!current)render()
  }
- window.addEventListener('hashchange',render);setInterval(tick,500);setInterval(syncDeck,125)
+ window.addEventListener('hashchange',async()=>{if(readAccess(location.hash)){await openPack();if(bundle)document.getElementById('unlock')?.remove()}render()});setInterval(tick,500);setInterval(syncDeck,125)
  let last=day();document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClock();else{if(last!==day()||feed.updated!==day()&&route==='home'){last=day();refresh()}if(ytReady&&yt?.getPlayerState?.()===1)startClock(true)}})
  window.addEventListener('pagehide',stopClock)
  await refresh()
