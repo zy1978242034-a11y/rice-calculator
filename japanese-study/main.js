@@ -15,7 +15,7 @@ async function start(){
  r.onerror=()=>V.textContent='浏览器存储不可用，请允许网站保存数据。'
  r.onsuccess=async()=>{db=r.result;V.innerHTML='<div class="panel">正在打开有声教材…</div>'
  try{
- let response=await fetch('./media/book.gz')
+ let response=await fetch('./charon/book.gz')
  if(!response.ok)throw Error(response.status)
  let buf=await response.arrayBuffer()
  if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -191,7 +191,7 @@ const chunks=new Map()
 function chunk(i){
  if(!chunks.has(i)){
  if(chunks.size>=4)chunks.delete(chunks.keys().next().value)
- let pending=fetch('./media/'+i+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(e=>{chunks.delete(i);throw e})
+ let pending=fetch('./charon/'+i+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(e=>{chunks.delete(i);throw e})
  chunks.set(i,pending);pending.then(data=>{pending.ready=data},()=>{})
  }
  return chunks.get(i)
@@ -263,7 +263,7 @@ async function resetStudy(){
  await kv('events',kept);events=kept;quiz=null;recalc();halt();go('home');toast('已从第一组开始，教材、收藏和笔记已保留')
 }
 function audioOptions(){
- return `<section class="panel"><h3>${pack?.remote?'有声教材 · 原生播放 4.0':'日语朗读'}</h3><p class="sub">原生播放器测试 · 名前さえ知らない。若听不到，请检查媒体音量、静音开关和蓝牙输出。</p><audio controls preload="none" style="width:100%" src="./sample.mp3"></audio><p class="sub">下方按钮测试教材音频。</p>
+ return `<section class="panel"><h3>${pack?.remote?'有声教材 · Google Charon 男声 · 5.0':'日语朗读'}</h3><p class="sub">日语男声试听 · 名前さえ知らない。若听不到，请检查媒体音量、静音开关和蓝牙输出。</p><audio controls preload="none" style="width:100%" src="./charon/sample.mp3"></audio><p class="sub">下方按钮测试教材音频。</p>
  <div class="row">${btn('试听日语', "play(['名前さえ知らない。'])")}</div>
   <p>${btn('仅清除本机学习记录',"if(confirm('清除本机学习历史、错题和复习安排？'))resetStudy()",'link')}</p></section>`
 }
