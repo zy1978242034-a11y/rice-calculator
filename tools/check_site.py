@@ -86,22 +86,13 @@ for text, (chunk, start, end) in pack["idx"].items():
 
 # 6. PE 学习库：每页原图、裁切引用、第四类句子音频、复用的术语音频
 lib = ROOT / "pe-library"
-meta = json.loads((lib / "data/books.json").read_text(encoding="utf-8"))
 lib_pages = 0
-for m in meta:
-    data = json.loads((lib / f"data/{m['id']}.json").read_text(encoding="utf-8"))
-    ns = {p["n"] for p in data["pages"]}
-    for part in m["toc"]:
-        for sec in part["secs"]:
-            for n in sec["pages"]:
-                if n not in ns:
-                    bad(f"pe-library: 目录指向不存在的页 {m['id']} p{n}")
-    for p in data["pages"]:
+for b in ("b1", "b2", "b3"):
+    for p in json.loads((lib / f"data/{b}.json").read_text(encoding="utf-8"))["pages"]:
         lib_pages += 1
-        exists("pe-library", f"img/{m['id']}/p{p['n']}.webp")
+        exists("pe-library", f"img/{b}/p{p['n']}.webp")
 pe4 = json.loads((lib / "data/pe4.json").read_text(encoding="utf-8"))
-for g in pe4["groups"]:
-    for ch in g["chaps"]:
+for ch in pe4["chaps"]:
         for sec in ch["sections"]:
             for i, it in enumerate(sec["items"]):
                 if it[0] == "pair":
@@ -110,8 +101,8 @@ for g in pe4["groups"]:
                 if it[0] == "img":
                     exists("pe-study", it[1])
 course = json.loads((lib / "data/course.json").read_text(encoding="utf-8"))
-book_pages = {m["id"]: {p["n"] for p in json.loads((lib / f"data/{m['id']}.json").read_text(encoding="utf-8"))["pages"]} for m in meta}
-pe_secs = {(c["id"], s["page"]) for g in pe4["groups"] for c in g["chaps"] for s in c["sections"]}
+book_pages = {b: {p["n"] for p in json.loads((lib / f"data/{b}.json").read_text(encoding="utf-8"))["pages"]} for b in ("b1", "b2", "b3")}
+pe_secs = {(c["id"], s["page"]) for c in pe4["chaps"] for s in c["sections"]}
 course_n = 0
 for u in course["units"]:
     for l in u["lessons"]:

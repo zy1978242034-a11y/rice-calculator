@@ -4,7 +4,7 @@
 
 | App | 网址 | 内容 |
 |---|---|---|
-| PE 学习库 | [pe-library/](https://zy1978242034-a11y.github.io/rice-calculator/pe-library/) | 四类分开：《从硅到一位数据》《晶圆上的化学》《从电压到良率》（文字重排 + 原页），以及晶圆研习的工艺/SPC/DOE 章节和实操训练 |
+| PE 学习库 | [pe-library/](https://zy1978242034-a11y.github.io/rice-calculator/pe-library/) | 一条去重后的学习路线：《从硅到一位数据》《晶圆上的化学》《从电压到良率》与晶圆研习的相关章节按主题交错，含实操训练和合并术语卡 |
 | 晶圆研习 · PE 现场日语 | [pe-study/](https://zy1978242034-a11y.github.io/rice-calculator/pe-study/) | 半导体 PE 入职准备：术语、章节、20 周计划、VOICEVOX 音频 |
 | 影子跟读 · 100天 | [shadowing/](https://zy1978242034-a11y.github.io/rice-calculator/shadowing/) | 按日带练的日语影子跟读，VOICEVOX 音频 |
 | 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 日语例句与语法，Google Charon 音频，可选 Supabase 同步 |
@@ -25,5 +25,5 @@
 ## 维护注意
 
 - 所有 App 共用同一个域名，因此也共用浏览器的离线缓存空间。各 App 的 `sw.js` 只能删除自己前缀的缓存（例如 `pe-study-`、`shadowing-`、`rice-`），不能删除别的 App 的缓存。
-- PE 学习库的书页数据由 `pe-library/tools/extract.py`（解析 PDF）和 `build_data.py` 生成；术语读音音频用 `pe-library/tools/make_term_audio.py` 在装有 VOICEVOX 的电脑上生成。
+- PE 学习库的书页数据由 `pe-library/tools/extract.py`（解析 PDF）和 `build_data.py` 生成，再依次运行 `build_course.py`（学习路线）和 `prune_to_course.py`（只保留路线用到的页）；术语读音音频用 `pe-library/tools/make_term_audio.py` 在装有 VOICEVOX 的电脑上生成。
 - 网站发布内容的上限是 1 GB，目前约 400 MB。大批新增音频前先看一下体积。
