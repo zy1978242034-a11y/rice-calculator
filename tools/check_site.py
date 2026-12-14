@@ -1,0 +1,93 @@
+"""全站检查：确认每个 App 引用的文件都在，发布后不会出现缺音频、离线缓存装不上的情况。
+
+用法（在仓库根目录）：python3 tools/check_site.py
+只读，不改任何文件。发现问题时列出并以非零状态退出。
+"""
+import gzip, json, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+problems = []
+
+
+def bad(msg):
+    problems.append(msg)
+
+
+def exists(app, rel):
+    p = ROOT / app / rel
+    if not p.is_file():
+        bad(f"{app}: 缺少 {rel}")
+        return False
+    return True
+
+
+# 1. 所有 JSON 都能解析
+for p in ROOT.rglob("*.json"):
+    if ".git" in p.parts or "node_modules" in p.parts:
+        continue
+    try:
+        json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        bad(f"{p.relative_to(ROOT)}: JSON 解析失败 {e}")
+
+# 2. 各 service worker 预缓存的文件都存在（缺一个，离线缓存就整体装不上）
+LIST = re.compile(r"(?:FILES|CORE|addAll)\s*[=(]\s*\[([^\]]*)\]")
+for sw in sorted(ROOT.glob("**/sw.js")):
+    if ".git" in sw.parts:
+        continue
+    app = sw.parent.relative_to(ROOT).as_posix() or "."
+    for block in LIST.findall(sw.read_text(encoding="utf-8")):
+        for item in re.findall(r"['\"]([^'\"]+)['\"]", block):
+            rel = item.split("?")[0].removeprefix("./")
+            if rel and not rel.endswith("/"):
+                exists(app, rel)
+
+# 3. 晶圆研习：段落、词条、周计划音频
+book = json.loads((ROOT / "pe-study/book.json").read_text(encoding="utf-8"))
+aud = json.loads((ROOT / "pe-study/audio/index.json").read_text(encoding="utf-8"))
+for key, n in aud.items():
+    for k in range(n):
+        exists("pe-study", f"audio/s/{key}_{k}.m4a")
+for term in book["terms"]:
+    exists("pe-study", f"audio/t/{term[0]}.m4a")
+    exists("pe-study", f"audio/t/{term[0]}e.m4a")
+for i in range(len(book["weeks"])):
+    exists("pe-study", f"audio/w/{i}.m4a")
+
+# 4. 影子跟读：book.json 里出现的每段音频
+def walk(x):
+    if isinstance(x, str):
+        if x.endswith(".m4a"):
+            yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from walk(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from walk(v)
+
+shadow = json.loads((ROOT / "shadowing/book.json").read_text(encoding="utf-8"))
+shadow_refs = set(walk(shadow))
+for rel in sorted(shadow_refs):
+    exists("shadowing", "audio/" + rel)
+
+# 5. 日语研习室：每句音频所在的分块存在，且字节范围不越界
+pack = json.loads(gzip.decompress((ROOT / "japanese-study/charon/book.gz").read_bytes()))
+sizes = {}
+for text, (chunk, start, end) in pack["idx"].items():
+    f = ROOT / f"japanese-study/charon/{chunk}.bin"
+    if chunk not in sizes:
+        sizes[chunk] = f.stat().st_size if f.is_file() else None
+        if sizes[chunk] is None:
+            bad(f"japanese-study: 缺少 charon/{chunk}.bin")
+    if sizes[chunk] is not None and not (0 <= start < end <= sizes[chunk]):
+        bad(f"japanese-study: 「{text}」的音频范围超出 charon/{chunk}.bin")
+
+print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
+      f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
+if problems:
+    print(f"发现 {len(problems)} 个问题：")
+    print("\n".join(problems[:200]))
+    sys.exit(1)
+print("全部通过。")

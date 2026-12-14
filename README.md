@@ -1,0 +1,27 @@
+# 个人学习与生活工具集
+
+仓库名沿用最早的「煮饭计算器」。为保持各 App 的网址和 iPhone 主屏幕快捷方式不变，仓库暂不改名。所有 App 都是离线可用的网页（PWA），可在 Safari 中添加到主屏幕。
+
+| App | 网址 | 内容 |
+|---|---|---|
+| 晶圆研习 · PE 现场日语 | [pe-study/](https://zy1978242034-a11y.github.io/rice-calculator/pe-study/) | 半导体 PE 入职准备：术语、章节、20 周计划、VOICEVOX 音频 |
+| 影子跟读 · 100天 | [shadowing/](https://zy1978242034-a11y.github.io/rice-calculator/shadowing/) | 按日带练的日语影子跟读，VOICEVOX 音频 |
+| 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 日语例句与语法，Google Charon 音频，可选 Supabase 同步 |
+| 日和 · 日本原声 | [japanese/](https://zy1978242034-a11y.github.io/rice-calculator/japanese/) | 每日自动更新的公开日语视频听力清单 |
+| Fab English · 工程英语 | [english-study/](https://zy1978242034-a11y.github.io/rice-calculator/english-study/) | 工程英语词汇与复习 |
+| チョウの体重管理 | [chou/](https://zy1978242034-a11y.github.io/rice-calculator/chou/) | 饮食、体重、运动记录，详见 chou/README.md |
+| 煮饭计算器 | [根目录](https://zy1978242034-a11y.github.io/rice-calculator/) | 按目标碳水计算生米和加水量 |
+
+## 检查
+
+推送到 main 或提交 PR 时，GitHub Actions 会自动运行检查。也可以在本地运行：
+
+    python3 tools/check_site.py
+    node chou/build.cjs --check && node chou/check.cjs
+
+`check_site.py` 核对每个 App 引用的音频和离线缓存清单里的文件是否都存在，以及 JSON 是否有效。
+
+## 维护注意
+
+- 所有 App 共用同一个域名，因此也共用浏览器的离线缓存空间。各 App 的 `sw.js` 只能删除自己前缀的缓存（例如 `pe-study-`、`shadowing-`、`rice-`），不能删除别的 App 的缓存。
+- 网站发布内容的上限是 1 GB，目前约 400 MB。大批新增音频前先看一下体积。

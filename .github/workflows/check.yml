@@ -1,0 +1,23 @@
+name: Site check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 全站文件与音频检查
+        run: python3 tools/check_site.py
+      - name: 体重管理构建与单元检查
+        run: |
+          node chou/build.cjs --check
+          node chou/check.cjs
