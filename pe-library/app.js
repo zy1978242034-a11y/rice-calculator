@@ -11,6 +11,7 @@ const CATS = [
 ]
 const BOOKNAME = { b1: '从硅到一位数据', b2: '晶圆上的化学', b3: '从电压到良率' }
 const catOf = b => CATS.find(c => c.book === b)
+const ALLC = { n: 0, book: 'all', color: 'var(--teal)', t: '全部术语' }
 
 // ---------- 存储 ----------
 let S = { read: {}, last: {}, marks: {}, cards: {}, view: 'text', done: {} }
@@ -83,6 +84,7 @@ async function playTerm(t) {
 }
 
 // ---------- 路由 ----------
+let routeAC = new AbortController()
 const routes = []
 const on = (re, fn) => routes.push([re, fn])
 async function route() {
@@ -90,6 +92,7 @@ async function route() {
   window.scrollTo(0, 0)
   document.body.classList.remove('has-pager')
   app.onclick = null; top_.onclick = null; app.ontouchstart = app.ontouchend = null
+  routeAC.abort(); routeAC = new AbortController()
   for (const [re, fn] of routes) {
     const m = h.match(re)
     if (m) {
@@ -101,28 +104,86 @@ async function route() {
 }
 window.addEventListener('hashchange', route)
 
-// ---------- 首页 ----------
+// ---------- 首页：去重后的学习路线 ----------
+const course = () => load('data/course.json').then(c => {
+  if (!c.flat) { c.flat = []; c.units.forEach((u, ui) => u.lessons.forEach((l, li) => l.items.forEach(it => c.flat.push({ ...it, ui, li, lesson: l.name, unit: u.name })))) }
+  return c
+})
+const itemKey = it => it.s === 'pe' ? `pe:${it.c}:${it.n}` : it.s === 'x' ? `x:${it.id}` : `${it.s}:${it.n}`
+const isDone = it => !!S.read[itemKey(it)]
 on(/^\/$/, async () => {
   setCC('var(--teal)')
-  bar('PE 学习库', '四类内容分开学习')
-  const meta = await books()
-  const progress = c => {
-    if (c.book === 'pe') { const total = 16; const n = Object.keys(S.read).filter(k => k.startsWith('pe:')).length; return [n, null] }
-    const m = meta.find(x => x.id === c.book); const n = Object.keys(S.read).filter(k => k.startsWith(c.book + ':')).length
-    return [n, m.count]
-  }
-  const lastAny = S.lastAny
+  bar('PE 学习库', '按顺序学，重复内容已去掉')
+  const c = await course()
+  const done = c.flat.filter(isDone).length
+  const nextI = c.flat.findIndex(it => !isDone(it))
   app.innerHTML = `
-  ${lastAny ? `<a class="card resume" href="${lastAny.href}">${icon('page')}<div class="grow"><b>继续上次</b><span class="small muted">${esc(lastAny.label)}</span></div></a>` : ''}
-  <div class="cats">${CATS.map(c => {
-    const [n, total] = progress(c)
-    return `<a class="cat" href="#/c/${c.n}" style="--cc:${c.color}"><div class="k">${c.k}</div><h2>${c.t}</h2><p>${c.d}</p>
-    ${total ? `<div class="meter"><i style="width:${(100 * n / total).toFixed(1)}%"></i></div><div class="mrow"><span>已读 ${n} / ${total} 页</span><span>${Math.round(100 * n / total)}%</span></div>` : `<div class="mrow"><span>已读 ${n} 节 · 实操已练 ${Object.values(S.done).reduce((a, b) => a + b, 0)} 次</span></div>`}</a>`
-  }).join('')}</div>
-  <p class="note">三本书的正文按手机重排，图、公式和少数复杂表格按原页裁切；每页可切到「原页」核对。术语卡的音频优先用 VOICEVOX（青山龍星）预生成录音，没有录音的词用手机系统语音朗读并会提示。</p>
+  <a class="card resume" href="#/l/${nextI < 0 ? 0 : nextI}">${icon('page')}<div class="grow"><b>${done ? '继续学习' : '从第一课开始'}</b><span class="small muted">${nextI < 0 ? '全部学完了' : esc(c.flat[nextI].unit + ' · ' + c.flat[nextI].lesson)}</span></div></a>
+  <div class="meter" style="--cc:var(--teal)"><i style="width:${(100 * done / c.flat.length).toFixed(1)}%"></i></div><div class="mrow"><span>已完成 ${done} / ${c.flat.length}</span><span>${Math.round(100 * done / c.flat.length)}%</span></div>
+  ${c.units.map((u, ui) => {
+    const its = c.flat.filter(x => x.ui === ui), d = its.filter(isDone).length
+    return `<a class="sec" href="#/u/${ui}">${ring(d / its.length, 'var(--teal)')}<div class="t"><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></div><span class="p">${d}/${its.length}</span></a>`
+  }).join('')}
+  <div class="part">工具</div>
+  <a class="sec" href="#/t">${icon('star')}<div class="t">术语卡<small>三本书与晶圆研习的术语合并去重</small></div></a>
+  <a class="sec" href="#/c/4/practice">${icon('play')}<div class="t">实操训练<small>控制图、Cp/Cpk、DOE、量具 R&R、工艺计算</small></div></a>
+  <div class="part">原书查阅</div>
+  <p class="note" style="margin-top:0">学习路线里删掉的重复页，在原书里仍能查到。</p>
+  ${CATS.map(c => `<a class="sec" href="#/c/${c.n}" style="border-left:4px solid ${c.color}"><div class="t">${c.t}<small>${c.k}</small></div></a>`).join('')}
   <p class="note">音声：VOICEVOX:青山龍星</p>`
 })
-
+on(/^\/u\/(\d+)$/, async ui => {
+  ui = +ui; setCC('var(--teal)')
+  const c = await course(), u = c.units[ui]
+  if (!u) { location.hash = '#/'; return }
+  bar(u.name, u.desc, '#/')
+  const SRC = { b1: '从硅到一位数据', b2: '晶圆上的化学', b3: '从电压到良率', pe: '晶圆研习', x: '实操' }
+  app.innerHTML = u.lessons.map((l, li) => `<div class="part">${esc(l.name)}</div>` + c.flat.map((it, gi) => [it, gi]).filter(([it]) => it.ui === ui && it.li === li).map(([it, gi]) =>
+    `<a class="sec" href="#/l/${gi}">${ring(isDone(it) ? 1 : 0, 'var(--teal)')}<div class="t">${esc(it.t)}<small>${SRC[it.s]}${it.s === 'x' ? '' : ' · ' + (it.s === 'pe' ? it.c : 'p' + it.n)}</small></div></a>`).join('')).join('')
+})
+on(/^\/l\/(\d+)$/, async gi => {
+  gi = +gi
+  const c = await course(), it = c.flat[gi]
+  if (!it) { location.hash = '#/'; return }
+  setCC(it.s === 'x' || it.s === 'pe' ? 'var(--c4)' : catOf(it.s).color)
+  S.lastAny = { href: `#/l/${gi}`, label: it.unit + ' · ' + it.t }; save()
+  bar(it.lesson, `${it.unit} · ${gi + 1}/${c.flat.length}`, `#/u/${it.ui}`)
+  const view = S.view
+  if (it.s === 'x') {
+    app.innerHTML = PX.page(it.id)
+    PX.bind(app.querySelector('.ex'), it.id, { toast, rerender: route, saveDone: () => { S.done = window.PXdone; S.read[itemKey(it)] = 1; save() } })
+  } else if (it.s === 'pe') {
+    const [d, aud] = await Promise.all([pe4(), peAud()])
+    const s = d.groups.flatMap(g => g.chaps).find(x => x.id === it.c).sections.find(x => x.page === it.n)
+    app.innerHTML = `<div class="reader"><div class="kick">晶圆研习 ${esc(it.c)}</div><h1 class="pt">${esc(s.name)}</h1><div class="kick ja" lang="ja">${esc(s.ja)}</div>
+    <div class="row" style="margin:8px 0"><button class="btn pri" data-act="all">${icon('play')} 连续播放本节</button><button class="btn" data-act="stop">停止</button></div>
+    ${s.items.map((x, i) => peItem(x, 's' + s.page + '_' + i, aud)).join('')}</div>`
+    bindPe(aud)
+  } else {
+    const data = await book(it.s), pg = data.pages.find(p => p.n === it.n)
+    app.innerHTML = `<div class="reader"><div class="kick">${BOOKNAME[it.s]} p${it.n}</div>${view === 'orig' ? `<div class="origpage"><img src="img/${it.s}/p${it.n}.webp" alt="原书第 ${it.n} 页" data-zoom="${it.s}:${it.n}"></div>` : renderBlocks(pg, it.s)}</div>`
+  }
+  const prev = gi > 0, next = gi < c.flat.length - 1
+  const pager = document.createElement('div'); pager.className = 'pager'
+  pager.innerHTML = `<div class="in"><a class="btn ${prev ? '' : 'ghost'}" ${prev ? `href="#/l/${gi - 1}"` : ''}>‹</a>
+  ${it.s === 'b1' || it.s === 'b2' || it.s === 'b3' ? `<div class="seg"><button class="${view === 'text' ? 'on' : ''}" data-act="view" data-v="text">文字</button><button class="${view === 'orig' ? 'on' : ''}" data-act="view" data-v="orig">原页</button></div>` : ''}
+  <button class="btn pri grow" data-act="next">${next ? (isDone(it) ? '下一项 ›' : '学完 · 下一项 ›') : '学完全部'}</button></div>`
+  app.appendChild(pager)
+  app.addEventListener('click', e => {
+    const a = e.target.closest('[data-act="next"],[data-act="view"],[data-zoom],a[data-go]')
+    if (!a) return
+    if (a.dataset.go) { const [b, p] = a.dataset.go.split(':'); const k = c.flat.findIndex(x => x.s === b && x.n === +p); location.hash = k >= 0 ? `#/l/${k}` : `#/r/${b}/${p}`; return }
+    if (a.dataset.zoom) return zoom(a.dataset.zoom)
+    if (a.dataset.act === 'view') { S.view = a.dataset.v; save(); route(); return }
+    if (a.dataset.act === 'next') { S.read[itemKey(it)] = 1; save(); playSeq++; player.pause(); location.hash = next ? `#/l/${gi + 1}` : '#/' }
+  }, { signal: routeAC.signal })
+  swipe(prev && `#/l/${gi - 1}`, next && `#/l/${gi + 1}`)
+})
+// 合并去重后的术语卡
+on(/^\/t$/, async () => {
+  setCC('var(--teal)'); bar('术语卡', '三本书与晶圆研习合并去重', '#/')
+  return termsView(ALLC, '')
+})
 // ---------- 分类页 ----------
 on(/^\/c\/([123])(?:\/(toc|terms|marks))?$/, async (n, tab = 'toc') => {
   const c = CATS[n - 1]; setCC(c.color)
@@ -224,7 +285,12 @@ function swipe(prevH, nextH) {
 // ---------- 术语卡 ----------
 const BOX = [0, 1, 3, 7, 14, 30]
 const today = () => Math.floor((Date.now() + 9 * 3600e3) / 86400e3)
-function termsFor(all, c) { return all.filter(t => t.books[c.book]) }
+function termsFor(all, c) {
+  if (c.book !== 'all') return all.filter(t => t.books[c.book])
+  const m = new Map()
+  for (const t of all) { const o = m.get(t.ja); if (!o) m.set(t.ja, { ...t, books: { ...t.books } }); else { for (const k in t.books) o.books[k] = t.books[k]; if (!o.rd && t.rd) { o.rd = t.rd; o.auto = t.auto } if (!o.a.startsWith('../') && t.a.startsWith('../')) o.a = t.a; o.note = o.note || t.note } }
+  return [...m.values()]
+}
 async function termsView(c, tabs) {
   const all = (await termsData()).terms
   const list = termsFor(all, c)
@@ -232,8 +298,8 @@ async function termsView(c, tabs) {
   const learned = list.filter(t => S.cards[t.ja] && S.cards[t.ja].box >= 3).length
   const q = new URLSearchParams(location.hash.split('?')[1] || '').get('q') || ''
   app.innerHTML = `${tabs}
-  <div class="card"><div class="row"><div class="grow"><b>${list.length}</b> 个术语 · 已掌握 ${learned} · 今天待练 ${Math.min(due.length, 30)}</div><a class="btn pri" href="#/k/${c.n}">开始练习</a></div>
-  <p class="note">卡片先显示日语，想出中文和英文后再翻面。${c.n < 4 ? '读音来自书中术语表或晶圆研习；标「自动」的读音由两套工具一致给出，未核对；没有读音的词表示两套工具不一致，暂不显示。' : ''}</p></div>
+  <div class="card"><div class="row"><div class="grow"><b>${list.length}</b> 个术语 · 已掌握 ${learned} · 今天待练 ${Math.min(due.length, 30)}</div><a class="btn pri" href="#/k/${c.n || 0}">开始练习</a></div>
+  <p class="note">卡片先显示日语，想出中文和英文后再翻面。${c.n !== 4 ? '读音来自书中术语表或晶圆研习；标「自动」的读音由两套工具一致给出，未核对；没有读音的词表示两套工具不一致，暂不显示。' : ''}</p></div>
   <input class="search" placeholder="筛选：日语、中文或英文" value="${esc(q)}" data-f>
   <div data-list></div>`
   const draw = f => {
@@ -245,22 +311,23 @@ async function termsView(c, tabs) {
   app.onclick = e => { const b = e.target.closest('[data-play]'); if (b) playTerm(list.find(t => t.ja === b.dataset.play)) }
 }
 function srcLinks(t, c) {
+  if (c.book === 'all') return `<div class="src">${Object.keys(t.books).filter(b => b !== 'pe').map(b => t.books[b].sort((x, y) => x - y).map(p => `<a href="#/r/${b}/${p}">${BOOKNAME[b].slice(0, 2)} p${p}</a>`).join(' ')).join(' ')}</div>${t.note ? `<div class="e">${esc(t.note)}</div>` : ''}`
   if (c.book === 'pe') return t.note ? `<div class="e">${esc(t.note)}</div>` : ''
   return `<div class="src">${t.books[c.book].sort((a, b) => a - b).map(p => `<a href="#/r/${c.book}/${p}">p${p}</a>`).join(' ')}</div>`
 }
 function termRow(t, c) {
   return `<div class="term"><div class="w"><div class="j ja" lang="ja">${esc(t.ja)}${t.auto === 'ok' ? '<span class="tag">自动注音</span>' : ''}</div>${t.rd ? `<div class="r ja" lang="ja">${esc(t.rd)}</div>` : ''}<div class="m">${esc(t.zh)}</div><div class="e">${esc(t.en)}</div>${srcLinks(t, c)}</div><button class="ib" data-play="${esc(t.ja)}" aria-label="朗读">${icon('play')}</button></div>`
 }
-on(/^\/k\/([1234])$/, async n => {
-  const c = CATS[n - 1]; setCC(c.color)
-  bar('术语卡练习', c.t, c.n === 4 ? '#/c/4/terms' : `#/c/${c.n}/terms`)
+on(/^\/k\/([01234])$/, async n => {
+  const c = +n ? CATS[n - 1] : ALLC; setCC(c.color)
+  bar('术语卡练习', c.t, +n ? `#/c/${c.n}/terms` : '#/t')
   const list = termsFor((await termsData()).terms, c)
   const due = list.filter(t => S.cards[t.ja] && S.cards[t.ja].due <= today())
   const fresh = list.filter(t => !S.cards[t.ja])
   const queue = [...due, ...fresh.slice(0, Math.max(0, 30 - due.length))].slice(0, 30)
   let i = 0, shown = false
   const draw = () => {
-    if (i >= queue.length) { app.innerHTML = `<div class="card"><b>今天这组练完了。</b><p class="muted">记住的词会在 1、3、7、14、30 天后再出现。</p><a class="btn pri" href="#/c/${c.n}/terms">回到术语列表</a></div>`; return }
+    if (i >= queue.length) { app.innerHTML = `<div class="card"><b>今天这组练完了。</b><p class="muted">记住的词会在 1、3、7、14、30 天后再出现。</p><a class="btn pri" href="${c.n ? `#/c/${c.n}/terms` : '#/t'}">回到术语列表</a></div>`; return }
     const t = queue[i]
     app.innerHTML = `<p class="small muted">${i + 1} / ${queue.length}</p>
     <div class="flash" data-flip><div class="j ja" lang="ja">${esc(t.ja)}</div>${shown && t.rd ? `<div class="r ja" lang="ja">${esc(t.rd)}${t.auto === 'ok' ? ' <span class="tag">自动注音</span>' : ''}</div>` : ''}
@@ -326,6 +393,14 @@ on(/^\/p4\/([A-Z]\d\d)(?:\/(\d+))?$/, async (id, page) => {
   const pager = document.createElement('div'); pager.className = 'pager'
   pager.innerHTML = `<div class="in"><a class="btn ${prev ? '' : 'ghost'}" ${prev ? `href="#/p4/${id}/${prev.page}"` : ''}>‹</a><span class="pg">${idx + 1} / ${ch.sections.length}</span><button class="btn pri grow" data-act="next">${next ? '读完 · 下一节 ›' : nextCh ? '读完 · 下一章 ›' : '读完'}</button></div>`
   app.appendChild(pager)
+  bindPe(aud)
+  app.addEventListener('click', e => {
+    const b = e.target.closest('[data-act="next"]'); if (!b) return
+    S.read['pe:' + id + ':' + s.page] = 1; save(); playSeq++; player.pause(); location.hash = next ? `#/p4/${id}/${next.page}` : nextCh ? `#/p4/${nextCh.id}` : '#/c/4/chap'
+  }, { signal: routeAC.signal })
+  swipe(prev && `#/p4/${id}/${prev.page}`, next && `#/p4/${id}/${next.page}`)
+})
+function bindPe(aud) {
   const urls = key => { const n = aud[key]; return n ? [...Array(n)].map((_, k) => `../pe-study/audio/s/${key}_${k}.m4a`) : null }
   const paras = [...app.querySelectorAll('.para')]
   const playPara = (el, then) => {
@@ -338,10 +413,8 @@ on(/^\/p4\/([A-Z]\d\d)(?:\/(\d+))?$/, async (id, page) => {
     if (b.dataset.play) return playPara(b.closest('.para'))
     if (b.dataset.act === 'stop') { playSeq++; player.pause(); try { speechSynthesis.cancel() } catch (x) {} paras.forEach(p => p.classList.remove('playing')) }
     if (b.dataset.act === 'all') { let k = 0; const go = () => { if (k < paras.length) playPara(paras[k++], () => setTimeout(go, 600)) }; go() }
-    if (b.dataset.act === 'next') { S.read['pe:' + id + ':' + s.page] = 1; save(); playSeq++; player.pause(); location.hash = next ? `#/p4/${id}/${next.page}` : nextCh ? `#/p4/${nextCh.id}` : '#/c/4/chap' }
   }
-  swipe(prev && `#/p4/${id}/${prev.page}`, next && `#/p4/${id}/${next.page}`)
-})
+}
 on(/^\/x\/(\w+)$/, async id => {
   const c = CATS[3]; setCC(c.color)
   const item = PX.LIST.find(x => x[0] === id)
