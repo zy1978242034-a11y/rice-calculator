@@ -193,3 +193,7 @@ ruby rt{font-size:.5em;color:var(--brand);font-weight:500;letter-spacing:0}
 .sheet-card{width:100%;max-width:680px;background:var(--card);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + var(--bot));box-shadow:0 -6px 30px rgba(0,0,0,.15);max-height:75vh;overflow:auto}
 .sheet-card p{margin:8px 0}
 .stage{display:block}.stage h2{display:block}.stage small{display:block}
+/* v2.3 日语在前，译文在后 */
+.trans{border-left:3px solid var(--line);padding-left:10px;margin:6px 0 2px}
+.trans .zh-sub{margin:2px 0;color:var(--sub)}
+.trans .zh-big{font-size:17px;margin:0;color:var(--ink)}
