@@ -1,4 +1,4 @@
-"""为晶圆研习生成日语音频（Open JTalk，离线）。
+"""为晶圆研习生成日语音频（Open JTalk，离线；现已改用 make_audio_voicevox.py，此脚本提供文本清洗与分句）。
 用法：pip install pyopenjtalk-plus numpy；python3 tools/make_audio.py
 输出：audio/s/<段落id>_<句序>.m4a、audio/t/<词条id>.m4a（读音）、audio/t/<词条id>e.m4a（日语释义）、
       audio/w/<周>.m4a，以及 audio/index.json（每段的句数）。

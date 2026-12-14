@@ -300,12 +300,12 @@ function vMe(){
  <div class="setting"><div><b>重点词注假名</b><br><small>课文中加粗词上方显示读音</small></div>${opt('furi',['1','0'],state.furi?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>单词卡自动发音</b></div>${opt('auto',['1','0'],state.auto?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>每天新词</b></div>${opt('daily',[5,10,20,30],state.daily)}</div>
- <div class="setting"><div><b>试听日语</b><br><small>没声音时看下方说明</small></div>${playBtn('話す順序。','ja-JP','','s242_0')}</div></div>
- <div class="card"><p class="note"><b>没有声音？</b>关掉 iPhone 侧面静音开关，调大音量。朗读用的是系统语音：设置 → 辅助功能 → 朗读内容 → 声音 → 日语，下载一个日语声音效果更好。</p></div>
+ <div class="setting"><div><b>试听日语</b><br><small>音声：VOICEVOX:青山龍星</small></div>${playBtn('話す順序。','ja-JP','','s242_0')}</div></div>
+ <div class="card"><p class="note"><b>没有声音？</b>日语音频是预先录好的文件，联网时点喇叭即可播放；调大媒体音量试试。英文发音仍使用系统语音。</p></div>
  <h2>数据</h2><div class="card"><p class="note">进度只存在这台手机的浏览器里。删除桌面图标或清除 Safari 网站数据会丢失，建议偶尔导出备份。</p>
  <div class="row" style="margin-top:12px"><button class="btn grow" data-act="export">导出备份</button><label class="btn grow">导入备份<input id="import" type="file" accept=".json,application/json" hidden></label></div>
  <button class="btn wide" data-act="reset" style="margin-top:10px;color:var(--accent)">清空全部进度</button></div>
- <p class="sub" style="margin:20px 2px">《日本广岛美光 PE 入职准备教材》个人学习版。案例中的设备、批次、人物和数值都是教学设定，实际操作、变更和放行权限以入职培训为准。</p>`
+ <p class="sub" style="margin:20px 2px">音声：VOICEVOX:青山龍星<br>《日本广岛美光 PE 入职准备教材》个人学习版。案例中的设备、批次、人物和数值都是教学设定，实际操作、变更和放行权限以入职培训为准。</p>`
 }
 function vSaved(){
  const ids=Object.keys(state.saved).filter(k=>state.saved[k])
@@ -338,7 +338,7 @@ function playFile(src,done,fail){
  const tok=++playToken
  player.onended=()=>{if(tok===playToken)done()}
  player.onerror=()=>{if(tok===playToken)fail()}
- player.src=src;player.playbackRate=state.rate;player.defaultPlaybackRate=state.rate
+ player.src=src+'?v=vv1';player.playbackRate=state.rate;player.defaultPlaybackRate=state.rate
  const p=player.play();if(p&&p.catch)p.catch(err=>{if(tok===playToken&&err.name!=='AbortError')fail()})
 }
 function utterFor(text,lang){
