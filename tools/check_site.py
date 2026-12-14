@@ -84,6 +84,39 @@ for text, (chunk, start, end) in pack["idx"].items():
     if sizes[chunk] is not None and not (0 <= start < end <= sizes[chunk]):
         bad(f"japanese-study: 「{text}」的音频范围超出 charon/{chunk}.bin")
 
+# 6. PE 学习库：每页原图、裁切引用、第四类句子音频、复用的术语音频
+lib = ROOT / "pe-library"
+meta = json.loads((lib / "data/books.json").read_text(encoding="utf-8"))
+lib_pages = 0
+for m in meta:
+    data = json.loads((lib / f"data/{m['id']}.json").read_text(encoding="utf-8"))
+    ns = {p["n"] for p in data["pages"]}
+    for part in m["toc"]:
+        for sec in part["secs"]:
+            for n in sec["pages"]:
+                if n not in ns:
+                    bad(f"pe-library: 目录指向不存在的页 {m['id']} p{n}")
+    for p in data["pages"]:
+        lib_pages += 1
+        exists("pe-library", f"img/{m['id']}/p{p['n']}.webp")
+pe4 = json.loads((lib / "data/pe4.json").read_text(encoding="utf-8"))
+for g in pe4["groups"]:
+    for ch in g["chaps"]:
+        for sec in ch["sections"]:
+            for i, it in enumerate(sec["items"]):
+                if it[0] == "pair":
+                    for k in range(aud.get(f"s{sec['page']}_{i}", 0)):
+                        exists("pe-study", f"audio/s/s{sec['page']}_{i}_{k}.m4a")
+                if it[0] == "img":
+                    exists("pe-study", it[1])
+lib_terms = json.loads((lib / "data/terms.json").read_text(encoding="utf-8"))["terms"]
+have = set(json.loads((lib / "audio/index.json").read_text(encoding="utf-8")))
+for t in lib_terms:
+    if t["a"].startswith("../pe-study/"):
+        exists("pe-study", t["a"][len("../pe-study/"):])
+    elif t["a"][len("audio/"):] in have:
+        exists("pe-library", t["a"])
+print(f"PE 学习库 {lib_pages} 页、{len(lib_terms)} 个术语已核对（{sum(1 for t in lib_terms if t['a'].startswith('../') or t['a'][6:] in have)} 个有录音）。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
       f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
 if problems:
