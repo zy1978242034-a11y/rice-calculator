@@ -130,3 +130,4 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px}
 .links a{margin-right:8px}
 .note{font-size:13px;color:var(--sub);margin:6px 0}
 .btn svg{width:18px;height:18px;flex:none}
+.resume>svg,.sec>svg:not(.ring){width:24px;height:24px;flex:none;color:var(--teal)}

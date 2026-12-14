@@ -109,6 +109,18 @@ for g in pe4["groups"]:
                         exists("pe-study", f"audio/s/s{sec['page']}_{i}_{k}.m4a")
                 if it[0] == "img":
                     exists("pe-study", it[1])
+course = json.loads((lib / "data/course.json").read_text(encoding="utf-8"))
+book_pages = {m["id"]: {p["n"] for p in json.loads((lib / f"data/{m['id']}.json").read_text(encoding="utf-8"))["pages"]} for m in meta}
+pe_secs = {(c["id"], s["page"]) for g in pe4["groups"] for c in g["chaps"] for s in c["sections"]}
+course_n = 0
+for u in course["units"]:
+    for l in u["lessons"]:
+        for it in l["items"]:
+            course_n += 1
+            if it["s"] in book_pages and it["n"] not in book_pages[it["s"]]:
+                bad(f"pe-library: 学习路线引用了不存在的页 {it['s']} p{it['n']}")
+            if it["s"] == "pe" and (it["c"], it["n"]) not in pe_secs:
+                bad(f"pe-library: 学习路线引用了不存在的晶圆研习节 {it['c']} {it['n']}")
 lib_terms = json.loads((lib / "data/terms.json").read_text(encoding="utf-8"))["terms"]
 have = set(json.loads((lib / "audio/index.json").read_text(encoding="utf-8")))
 for t in lib_terms:
@@ -116,7 +128,7 @@ for t in lib_terms:
         exists("pe-study", t["a"][len("../pe-study/"):])
     elif t["a"][len("audio/"):] in have:
         exists("pe-library", t["a"])
-print(f"PE 学习库 {lib_pages} 页、{len(lib_terms)} 个术语已核对（{sum(1 for t in lib_terms if t['a'].startswith('../') or t['a'][6:] in have)} 个有录音）。")
+print(f"PE 学习库 {lib_pages} 页、学习路线 {course_n} 项、{len(lib_terms)} 个术语已核对（{sum(1 for t in lib_terms if t['a'].startswith('../') or t['a'][6:] in have)} 个有录音）。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
       f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
 if problems:

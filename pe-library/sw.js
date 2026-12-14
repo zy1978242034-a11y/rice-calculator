@@ -1,8 +1,8 @@
 // PE 学习库：页面与数据先走网络（拿到最新版），断网时用缓存；原页图片和音频首次打开后缓存。
 // 只清理以 pe-library- 开头的旧缓存，不碰同域名下其他 App 的缓存。
-const CACHE = 'pe-library-v1'
-const CORE = ['./', './index.html', './style.css?v=1', './app.js?v=1', './practice.js?v=1', './manifest.webmanifest', './icon.svg', './icon180.png', './icon512.png',
-  './data/books.json', './data/terms.json', './data/pe4.json', './data/b1.json', './data/b2.json', './data/b3.json', './audio/index.json']
+const CACHE = 'pe-library-v2'
+const CORE = ['./', './index.html', './style.css?v=2', './app.js?v=2', './practice.js?v=2', './manifest.webmanifest', './icon.svg', './icon180.png', './icon512.png',
+  './data/books.json', './data/terms.json', './data/pe4.json', './data/b1.json', './data/b2.json', './data/b3.json', './data/course.json', './audio/index.json']
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('pe-library-') && k !== CACHE) await caches.delete(k)
