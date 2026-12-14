@@ -1,20 +1,23 @@
-const cacheName='pe-study-v1'
-const base=self.registration.scope
-self.addEventListener('install',event=>event.waitUntil((async()=>{
- const book=await (await fetch('./book.json')).json()
- const images=book.chap.flatMap(c=>c.sections.flatMap(s=>s.items.filter(i=>i[0]==='img').map(i=>i[1])))
- const cache=await caches.open(cacheName)
- await cache.addAll(['./','./index.html','./style.css','./app.js','./book.json','./manifest.webmanifest','./icon180.png','./icon512.png','./wafer.webp',...images])
- await self.skipWaiting()
+// 晶圆研习 v2：页面文件先走网络（拿到最新版），断网时用缓存
+const CACHE='pe-study-v2'
+const CORE=['./','./index.html','./style.css?v=2','./app.js?v=2','./book.json','./manifest.webmanifest','./icon180.png','./icon512.png',
+ './Fig_loop.webp','./Fig_dram.webp','./Fig_nand.webp','./Fig_pattern.webp','./Fig_tool.webp','./Fig_spc.webp','./Fig_yield.webp','./Fig_doe.webp','./Fig_pm.webp']
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const k of await caches.keys())if(k.startsWith('pe-study-')&&k!==CACHE)await caches.delete(k)
+ await self.clients.claim()
 })()))
-self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith('pe-study-v')&&key!==cacheName)await caches.delete(key)
- await clients.claim()
-})()))
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET'||!event.request.url.startsWith(base))return
- event.respondWith((async()=>{
- const cache=await caches.open(cacheName)
- return await cache.match(event.request,{ignoreSearch:true})||fetch(event.request)
+self.addEventListener('fetch',e=>{
+ const req=e.request
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return
+ e.respondWith((async()=>{
+  const cache=await caches.open(CACHE)
+  try{
+   const res=await fetch(req,{cache:'no-cache'})
+   if(res.ok)cache.put(req,res.clone())
+   return res
+  }catch{
+   return (await cache.match(req))||(await cache.match(req,{ignoreSearch:true}))||(req.mode==='navigate'?cache.match('./index.html'):Response.error())
+  }
  })())
 })
