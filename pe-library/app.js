@@ -14,7 +14,7 @@ const catOf = b => CATS.find(c => c.book === b)
 const ALLC = { n: 0, book: 'all', color: 'var(--teal)', t: '全部术语' }
 
 // ---------- 存储 ----------
-let S = { read: {}, last: {}, marks: {}, cards: {}, view: 'text', done: {} }
+let S = { read: {}, last: {}, marks: {}, cards: {}, view: 'text', done: {}, log: {}, checkin: {}, goal: 30 }
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) {} }
 window.PXdone = S.done
@@ -82,6 +82,34 @@ async function playTerm(t) {
   playList(have ? [t.a] : null, t.ja.replace(/[／｜]/g, '、'))
 }
 
+// ---------- 学习计时与打卡 ----------
+// 只在学习页面（课程、练习、术语卡）且页面可见、3 分钟内有操作时计时
+const dayKey = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)  // 日本时间的日期
+const dayLog = (d = dayKey()) => (S.log[d] = S.log[d] || { sec: 0, items: 0 })
+let lastAct = Date.now(), tickT = null
+const studying = () => /^#\/(l|x|k)/.test(location.hash) && document.visibilityState === 'visible' && Date.now() - lastAct < 180e3
+;['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now() }, { passive: true }))
+setInterval(() => {
+  if (!studying()) return
+  dayLog().sec += 5
+  if (++tickT % 3 === 0) save()
+  const live = document.querySelector('[data-live-today]'); if (live) live.textContent = fmtMin(dayLog().sec)
+}, 5000)
+tickT = 0
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); else lastAct = Date.now() })
+const fmtMin = sec => { const m = Math.floor(sec / 60); return m < 60 ? `${m} 分钟` : `${Math.floor(m / 60)} 小时 ${m % 60} 分` }
+function markDone(key) {
+  if (!S.read[key]) { S.read[key] = 1; dayLog().items++; (S.doneAt = S.doneAt || {})[key] = dayKey() }
+  save()
+}
+function streak() {
+  let n = 0, t = Date.now()
+  if (!S.checkin[dayKey(t)]) t -= 86400e3          // 今天还没打卡时，从昨天往前数
+  while (S.checkin[dayKey(t)]) { n++; t -= 86400e3 }
+  return n
+}
+function canCheckin() { const l = dayLog(); return l.sec >= 60 || l.items > 0 }
+
 // ---------- 路由 ----------
 let routeAC = new AbortController()
 const routes = []
@@ -116,7 +144,12 @@ on(/^\/$/, async () => {
   const c = await course()
   const done = c.flat.filter(isDone).length
   const nextI = c.flat.findIndex(it => !isDone(it))
+  const tl = dayLog(), ck = S.checkin[dayKey()], st = streak()
   app.innerHTML = `
+  <a class="card today" href="#/me">
+    ${ring(Math.min(1, tl.sec / 60 / S.goal), 'var(--teal)')}
+    <div class="grow"><b>今天 ${fmtMin(tl.sec)}</b><span class="small muted"> / 目标 ${S.goal} 分钟 · 学完 ${tl.items} 项</span><br><span class="small">${ck ? '✅ 今天已打卡' : '今天还没打卡'} · 连续 ${st} 天</span></div>
+    <span class="p small muted">学习记录 ›</span></a>
   <a class="card resume" href="#/l/${nextI < 0 ? 0 : nextI}">${icon('page')}<div class="grow"><b>${done ? '继续学习' : '从第一课开始'}</b><span class="small muted">${nextI < 0 ? '全部学完了' : esc(c.flat[nextI].unit + ' · ' + c.flat[nextI].lesson)}</span></div></a>
   <div class="meter" style="--cc:var(--teal)"><i style="width:${(100 * done / c.flat.length).toFixed(1)}%"></i></div><div class="mrow"><span>已完成 ${done} / ${c.flat.length}</span><span>${Math.round(100 * done / c.flat.length)}%</span></div>
   ${c.units.map((u, ui) => {
@@ -147,7 +180,7 @@ on(/^\/l\/(\d+)$/, async gi => {
   const view = S.view
   if (it.s === 'x') {
     app.innerHTML = PX.page(it.id)
-    PX.bind(app.querySelector('.ex'), it.id, { toast, rerender: route, saveDone: () => { S.done = window.PXdone; S.read[itemKey(it)] = 1; save() } })
+    PX.bind(app.querySelector('.ex'), it.id, { toast, rerender: route, saveDone: () => { S.done = window.PXdone; markDone(itemKey(it)) } })
   } else if (it.s === 'pe') {
     const [d, aud] = await Promise.all([pe4(), peAud()])
     const s = d.chaps.find(x => x.id === it.c).sections.find(x => x.page === it.n)
@@ -171,10 +204,94 @@ on(/^\/l\/(\d+)$/, async gi => {
     if (a.dataset.go) { const [b, p] = a.dataset.go.split(':'); const k = c.flat.findIndex(x => x.s === b && x.n === +p); location.hash = k >= 0 ? `#/l/${k}` : `#/r/${b}/${p}`; return }
     if (a.dataset.zoom) return zoom(a.dataset.zoom)
     if (a.dataset.act === 'view') { S.view = a.dataset.v; save(); route(); return }
-    if (a.dataset.act === 'next') { S.read[itemKey(it)] = 1; save(); playSeq++; player.pause(); location.hash = next ? `#/l/${gi + 1}` : '#/' }
+    if (a.dataset.act === 'next') { markDone(itemKey(it)); playSeq++; player.pause(); location.hash = next ? `#/l/${gi + 1}` : '#/' }
   }, { signal: routeAC.signal })
   swipe(prev && `#/l/${gi - 1}`, next && `#/l/${gi + 1}`)
 })
+// ---------- 学习记录 ----------
+on(/^\/me$/, async () => {
+  setCC('var(--teal)')
+  bar('学习记录', '学到哪、学了多久、打卡', '#/')
+  const c = await course()
+  const done = c.flat.filter(isDone).length, total = c.flat.length
+  const nextI = c.flat.findIndex(it => !isDone(it)), cur = c.flat[nextI < 0 ? total - 1 : nextI]
+  const days = Object.entries(S.log).filter(([, l]) => l.sec > 0 || l.items > 0)
+  const totalSec = days.reduce((a, [, l]) => a + l.sec, 0)
+  const studyDays = days.length, ckDays = Object.keys(S.checkin).length
+  const tl = dayLog(), ck = S.checkin[dayKey()]
+  // 预计完成：按最近 14 天里学习日的平均完成项数
+  const recent = [...Array(14)].map((_, i) => S.log[dayKey(Date.now() - i * 86400e3)]).filter(l => l && l.items > 0)
+  const perDay = recent.length ? recent.reduce((a, l) => a + l.items, 0) / recent.length : 0
+  const left = total - done
+  const eta = recent.length >= 3 ? dayKey(Date.now() + Math.ceil(left / perDay) * 86400e3) : null
+  // 近 7 天柱状
+  const week = [...Array(7)].map((_, i) => { const t = Date.now() - (6 - i) * 86400e3, k = dayKey(t); return { k, sec: (S.log[k] || {}).sec || 0, wd: '日一二三四五六'[new Date(t + 9 * 3600e3).getUTCDay()], ck: !!S.checkin[k] } })
+  const maxSec = Math.max(S.goal * 60, ...week.map(w => w.sec))
+  // 12 周日历
+  const end = new Date(Date.now() + 9 * 3600e3); const endDow = end.getUTCDay()
+  const cells = []
+  for (let i = 12 * 7 - 1 + (6 - endDow); i >= 0; i--) { const t = Date.now() - (i - (6 - endDow)) * 86400e3; const k = dayKey(t); cells.push({ k, sec: (S.log[k] || {}).sec || 0, ck: !!S.checkin[k], future: i < 6 - endDow }) }
+  const lvl = s => s <= 0 ? 0 : s < S.goal * 30 ? 1 : s < S.goal * 60 ? 2 : s < S.goal * 120 ? 3 : 4
+  const cardsLearned = Object.values(S.cards).filter(x => x.box >= 3).length
+  app.innerHTML = `
+  <div class="card">
+    <div class="row"><div class="grow"><b style="font-size:17px">今天</b> <span class="small muted">${dayKey()}</span></div>${ck ? '<span class="pill">✅ 已打卡</span>' : ''}</div>
+    <div class="stat3"><div><b data-live-today>${fmtMin(tl.sec)}</b><span>学习时长</span></div><div><b>${tl.items}</b><span>学完项数</span></div><div><b>${streak()}</b><span>连续打卡天</span></div></div>
+    <div class="meter"><i style="width:${Math.min(100, tl.sec / 60 / S.goal * 100).toFixed(0)}%"></i></div>
+    <div class="mrow"><span>每日目标 ${S.goal} 分钟</span><span>${Math.min(100, Math.round(tl.sec / 60 / S.goal * 100))}%</span></div>
+    ${ck ? '' : `<button class="btn pri" style="width:100%;margin-top:10px" data-act="checkin" ${canCheckin() ? '' : 'disabled'}>${canCheckin() ? '今日打卡' : '先学一会儿再来打卡（至少 1 分钟或学完 1 项）'}</button>`}
+  </div>
+  <div class="card">
+    <b style="font-size:17px">学到哪了</b>
+    <a class="resume" href="#/l/${nextI < 0 ? 0 : nextI}" style="margin-top:8px">${icon('page')}<div class="grow"><b>${nextI < 0 ? '全部学完了' : '下一项：' + esc(cur.t)}</b><span class="small muted">${esc(cur.unit)} › ${esc(cur.lesson)} · 第 ${(nextI < 0 ? total : nextI + 1)} / ${total} 项</span></div></a>
+    <div class="meter"><i style="width:${(100 * done / total).toFixed(1)}%"></i></div>
+    <div class="mrow"><span>已完成 ${done} / ${total}</span><span>${(100 * done / total).toFixed(1)}%</span></div>
+    <div class="units">${c.units.map((u, ui) => { const its = c.flat.filter(x => x.ui === ui), d = its.filter(isDone).length; return `<a href="#/u/${ui}" class="${d === its.length ? 'full' : d ? 'part' : ''} ${cur && cur.ui === ui && nextI >= 0 ? 'cur' : ''}"><span>${esc(u.name.replace(/^[一二三四五六七八九十]+ /, ''))}</span><i style="width:${(100 * d / its.length).toFixed(0)}%"></i><em>${d}/${its.length}</em></a>` }).join('')}</div>
+    <p class="note">${eta ? `按最近两周平均每个学习日学完 ${perDay.toFixed(1)} 项算，剩下 ${left} 项预计 <b>${eta}</b> 学完。` : '学满 3 天后，这里会根据你的速度估计什么时候学完。'}</p>
+  </div>
+  <div class="card">
+    <b style="font-size:17px">累计</b>
+    <div class="stat3"><div><b>${fmtMin(totalSec)}</b><span>总学习时长</span></div><div><b>${studyDays}</b><span>学习天数</span></div><div><b>${ckDays}</b><span>打卡天数</span></div></div>
+    <div class="small muted">术语卡已掌握 ${cardsLearned} 个 · 实操练习全对 ${Object.values(S.done).reduce((a, b) => a + b, 0)} 次</div>
+  </div>
+  <div class="card">
+    <b style="font-size:17px">最近 7 天</b>
+    <div class="week">${week.map(w => `<div><i style="height:${(100 * w.sec / maxSec).toFixed(0)}%" class="${w.sec >= S.goal * 60 ? 'hit' : ''}"></i><b>${Math.round(w.sec / 60)}</b><span>${w.wd}${w.ck ? '✓' : ''}</span></div>`).join('')}<hr style="bottom:calc(34px + 116px * ${(S.goal * 60 / maxSec).toFixed(3)})"></div>
+    <p class="note">柱子是每天学习分钟数，虚线是每日目标，✓ 表示已打卡。</p>
+  </div>
+  <div class="card">
+    <b style="font-size:17px">打卡日历</b> <span class="small muted">最近 12 周</span>
+    <div class="cal">${cells.map(x => `<i class="l${x.future ? 'f' : lvl(x.sec)} ${x.ck ? 'ck' : ''} ${x.k === dayKey() ? 'td' : ''}" title="${x.k} ${Math.round(x.sec / 60)} 分钟${x.ck ? ' 已打卡' : ''}"></i>`).join('')}</div>
+    <div class="mrow"><span>颜色越深学得越久，带圆点的是打卡日</span></div>
+  </div>
+  <div class="card">
+    <b style="font-size:17px">设置</b>
+    <div class="row" style="margin-top:8px"><span class="grow">每日目标</span><div class="seg">${[15, 30, 45, 60, 90].map(m => `<button class="${S.goal === m ? 'on' : ''}" data-goal="${m}">${m}</button>`).join('')}</div><span class="small muted">分钟</span></div>
+    <p class="note">计时规则：只在打开课程、练习或术语卡时计时；页面切到后台或 3 分钟没有操作会自动暂停。</p>
+    <p class="note">学习记录只保存在这台手机的浏览器里。换手机或清除 Safari 网站数据前，先导出备份。</p>
+    <div class="row"><button class="btn" data-act="export">导出备份</button><label class="btn">导入备份<input type="file" accept="application/json" hidden data-import></label></div>
+  </div>`
+  app.onclick = e => {
+    const b = e.target.closest('[data-act],[data-goal]')
+    if (!b) return
+    if (b.dataset.goal) { S.goal = +b.dataset.goal; save(); route(); return }
+    if (b.dataset.act === 'checkin' && canCheckin()) { S.checkin[dayKey()] = Date.now(); save(); toast(`打卡成功，连续 ${streak()} 天`); route() }
+    if (b.dataset.act === 'export') {
+      const blob = new Blob([JSON.stringify({ app: 'pe-library', at: new Date().toISOString(), data: S })], { type: 'application/json' })
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `PE学习库备份-${dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    }
+  }
+  app.querySelector('[data-import]').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return
+    try {
+      const j = JSON.parse(await f.text())
+      if (j.app !== 'pe-library' || !j.data || !j.data.read) throw Error('不是 PE 学习库的备份文件')
+      if (!confirm(`用 ${j.at.slice(0, 10)} 的备份覆盖这台手机上的学习记录？`)) return
+      S = Object.assign({ read: {}, last: {}, marks: {}, cards: {}, view: 'text', done: {}, log: {}, checkin: {}, goal: 30 }, j.data); window.PXdone = S.done; save(); toast('已导入'); route()
+    } catch (err) { toast('导入失败：' + err.message) }
+  }
+})
+
 // 合并去重后的术语卡
 on(/^\/t$/, async () => {
   setCC('var(--teal)'); bar('术语卡', '三本书与晶圆研习合并去重', '#/')

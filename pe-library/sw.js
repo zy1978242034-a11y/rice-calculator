@@ -1,7 +1,7 @@
 // PE 学习库：页面与数据先走网络（拿到最新版），断网时用缓存；原页图片和音频首次打开后缓存。
 // 只清理以 pe-library- 开头的旧缓存，不碰同域名下其他 App 的缓存。
-const CACHE = 'pe-library-v3'
-const CORE = ['./', './index.html', './style.css?v=3', './app.js?v=3', './practice.js?v=3', './manifest.webmanifest', './icon.svg', './icon180.png', './icon512.png',
+const CACHE = 'pe-library-v4'
+const CORE = ['./', './index.html', './style.css?v=4', './app.js?v=4', './practice.js?v=4', './manifest.webmanifest', './icon.svg', './icon180.png', './icon512.png',
   './data/terms.json', './data/pe4.json', './data/b1.json', './data/b2.json', './data/b3.json', './data/course.json', './audio/index.json']
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil((async () => {
