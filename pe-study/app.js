@@ -6,11 +6,11 @@ const DAY=86400000
 const KEY='pe-study-v2',OLD='pe-study-v1'
 const INTERVALS=[1,3,7,15,30,60]
 const STAGES=[
- {name:'一 · 基础知识',sub:'器件、工艺、设备、统计、异常',from:0,to:13},
- {name:'二 · 现场表达',sub:'汇报骨架、工作句、数字读法、会议',from:13,to:19},
- {name:'三 · 完整对话',sub:'入职、交接、技术评审',from:19,to:22},
- {name:'四 · 数据演练',sub:'看图表做口头汇报',from:22,to:28},
- {name:'五 · 入职准备',sub:'要问的问题、易混词、五个月计划',from:28,to:31}]
+ {name:'一 · 基礎知識',sub:'基础知识：器件、工艺、设备、统计、异常',from:0,to:13},
+ {name:'二 · 現場の表現',sub:'现场表达：汇报骨架、工作句、数字读法、会议',from:13,to:19},
+ {name:'三 · 会話',sub:'完整对话：入职、交接、技术评审',from:19,to:22},
+ {name:'四 · 口頭演習',sub:'数据演练：看图表做口头汇报',from:22,to:28},
+ {name:'五 · 入社準備',sub:'入职准备：要问的问题、易混词、五个月计划',from:28,to:31}]
 const MODES=[['ja','日语'],['listen','盲听'],['quiz','中译日']]
 
 const I={
@@ -30,7 +30,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 /* ---------- 状态 ---------- */
 let state=load()
 function load(){
- const base={read:{},cards:{},saved:{},log:{},rate:.9,mode:'ja',daily:10,last:null,hideInstall:false,auto:true,pause:true}
+ const base={read:{},cards:{},saved:{},log:{},rate:.9,mode:'ja',daily:10,last:null,hideInstall:false,auto:true,pause:true,furi:true}
  try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const r={...base,...s};if(!['ja','listen','quiz'].includes(r.mode))r.mode='ja';return r}}catch{}
  return base
 }
@@ -59,7 +59,29 @@ const head=(title,back)=>`<div class="head">${back?`<a class="icon-btn" href="#$
 const pct=(a,b)=>b?Math.round(a/b*100):0
 const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`
 const plainRefs=s=>esc(s).replace(/\s*\[(S\d+(?:\s+S\d+)*)\]/g,' <span class="ref">[$1]</span>')
-function splitLead(s){const m=String(s).match(/^([^。：，,；（(]{1,22})。([\s\S]+)$/);return m?[m[1],m[2]]:['',s]}
+function splitLead(s){const m=String(s).match(/^([^。：，,；、]{1,32}?)。([\s\S]+)$/);if(!m||/(ます|です|した|ません|ない|る|た|了|的|是)$/.test(m[1]))return ['',s];return [m[1],m[2]]}
+/* 关键词：日语里「词（english）」和词典术语加粗，可点查词，可加假名 */
+let dictForm={},dictRe=null
+function buildDict(){
+ for(const t of db.terms)for(const f of t[3].split(/[／\/]/)){const k=f.replace(/\s/g,'');if(k.length>=2&&!/^[\x00-\x7f]+$/.test(k)&&!dictForm[k])dictForm[k]=t[0]}
+ const alt=Object.keys(dictForm).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')
+ dictRe=new RegExp(`([一-龯々〆ァ-ヴー・]+)（([A-Za-z][^）]*)）|(${alt})`,'g')
+}
+function kw(word){
+ const id=dictForm[word.replace(/\s/g,'')],t=id&&terms[id]
+ let inner=esc(word)
+ if(state.furi&&t&&/[一-龯々]/.test(word)){const kana=t[4].split('／')[0].replace(/\s/g,'');if(kana!==word)inner=`<ruby>${esc(word)}<rt>${esc(kana)}</rt></ruby>`}
+ return `<b class="kw" data-act="lookup" data-w="${esc(word)}">${inner}</b>`
+}
+function markJa(text){
+ return String(text).split(/(\s*\[S\d+(?:\s+S\d+)*\])/).map(p=>{
+  if(/^\s*\[S/.test(p))return ` <span class="ref">${esc(p.trim())}</span>`
+  let out='',last=0,m;dictRe.lastIndex=0
+  while((m=dictRe.exec(p))){out+=esc(p.slice(last,m.index))+(m[1]?kw(m[1])+`<span class="en-note">(${esc(m[2])})</span>`:kw(m[3]));last=dictRe.lastIndex}
+  return out+esc(p.slice(last))
+ }).join('')
+}
+function markZh(text){return plainRefs(text).replace(/([（(])([A-Za-z][^）)]*)([）)])/g,'<span class="en-note">$1$2$3</span>')}
 
 function sectionsDone(c){return c.sections.filter(s=>state.read[c.id+':'+s.page]).length}
 function nextSection(){
@@ -96,7 +118,7 @@ function vToday(){
 
  <div class="card step"><span class="num ${ns?'':'done'}">${ns?1:icon('check')}</span><div class="grow">
   <h3>听读一小节</h3><small>日语连续播放 · 每句停顿跟读</small><br>
-  ${ns?`<small>${ns.c.id} ${esc(ns.c.name)}</small><p style="margin-top:4px;font-weight:600">${esc(ns.s.name)}</p><small>${ns.s.items.length} 段 · 原书 P${ns.s.page}</small>
+  ${ns?`<small class="ja" lang="ja">${ns.c.id} ${esc(ns.c.ja)}</small><p class="ja" lang="ja" style="margin-top:4px;font-weight:650;font-size:17px">${esc(ns.s.ja)}</p><small>${esc(ns.s.name)} · ${ns.s.items.length} 段 · P${ns.s.page}</small>
   <a class="btn primary wide" href="#read/${ns.c.id}/${ns.s.page}">${state.last===ns.c.id+':'+ns.s.page?'接着读':'开始读'}</a>`:'<small>全部课文已读完，可以在课程里复习。</small>'}
  </div></div>
 
@@ -136,7 +158,7 @@ function vCourse(){
  STAGES.map(st=>`<div class="stage"><h2>${st.name}</h2><small>${st.sub}</small></div><div class="list">`+
   db.chap.slice(st.from,st.to).map(c=>{
    const d=sectionsDone(c),n=c.sections.length,full=d===n
-   return `<a class="item" href="#chap/${c.id}"><span class="badge ${full?'':'gray'}">${c.id}</span><div class="grow"><b>${esc(c.name)}</b><small class="ja" lang="ja">${esc(c.ja)}</small><div class="chapter-meta">${bar(pct(d,n))}<small>${full?'已读完':d+' / '+n+' 节'}</small></div></div>${full?`<span class="check">${icon('check')}</span>`:`<span class="chev">${icon('next')}</span>`}</a>`
+   return `<a class="item" href="#chap/${c.id}"><span class="badge ${full?'':'gray'}">${c.id}</span><div class="grow"><b class="ja" lang="ja">${esc(c.ja)}</b><small>${esc(c.name)}</small><div class="chapter-meta">${bar(pct(d,n))}<small>${full?'已读完':d+' / '+n+' 节'}</small></div></div>${full?`<span class="check">${icon('check')}</span>`:`<span class="chev">${icon('next')}</span>`}</a>`
   }).join('')+'</div>').join('')+
  `<h2>其他</h2><div class="list"><a class="item" href="#plan"><div class="grow"><b>20 周学习计划</b><small>教材附带的每周任务</small></div>${icon('next')}</a><a class="item" href="#refs"><div class="grow"><b>公开参考资料</b><small>40 项来源链接</small></div>${icon('next')}</a></div>`
 }
@@ -144,26 +166,26 @@ function vChapter(id){
  const c=chaps[id];if(!c)return vCourse()
  const first=c.sections.find(s=>!state.read[id+':'+s.page])||c.sections[0]
  const d=sectionsDone(c)
- return head(c.id+' '+c.name,'course')+`<p class="ja sub" lang="ja" style="margin:0 2px 8px">${esc(c.ja)}</p>
- <a class="btn primary wide" href="#read/${id}/${first.page}">${d===0?'开始学习':d===c.sections.length?'从头复习':'继续 · '+esc(first.name)}</a>
+ return head(c.id+' '+c.ja,'course')+`<p class="sub" style="margin:0 2px 8px">${esc(c.name)}</p>
+ <a class="btn primary wide" href="#read/${id}/${first.page}">${d===0?'开始学习':d===c.sections.length?'从头复习':'続きから · '+esc(first.ja)}</a>
  <h2>小节</h2><div class="list">`+c.sections.map((s,i)=>{
   const r=state.read[id+':'+s.page]
-  return `<a class="item" href="#read/${id}/${s.page}"><span class="num ${r?'done':''}">${r?icon('check'):i+1}</span><div class="grow"><b>${esc(s.name)}</b><small>${s.items.length} 段 · 原书 P${s.page}</small></div><span class="chev">${icon('next')}</span></a>`}).join('')+'</div>'
+  return `<a class="item" href="#read/${id}/${s.page}"><span class="num ${r?'done':''}">${r?icon('check'):i+1}</span><div class="grow"><b class="ja" lang="ja">${esc(s.ja)}</b><small>${esc(s.name)} · ${s.items.length} 段 · P${s.page}</small></div><span class="chev">${icon('next')}</span></a>`}).join('')+'</div>'
 }
 
 function renderItem(it,id){
  const [type,a,b]=it
  if(type==='img')return `<div class="figure"><img src="${esc(a)}" alt="教材图示" loading="lazy"></div>`
  if(type==='formula')return `<div class="formula">${esc(a).replace(/ {3,}/g,'\n')}</div>`
- if(type==='title')return `<div class="subhead">${esc(a)}<small class="ja" lang="ja">${esc(b)}</small></div>`
+ if(type==='title')return `<div class="subhead ja" lang="ja">${esc(b)}<small>${esc(a)}</small></div>`
  if(type==='table')return `<div class="scroll"><table>${a.map((r,i)=>'<tr>'+r.map(x=>i?`<td>${esc(x)}</td>`:`<th>${esc(x)}</th>`).join('')+'</tr>').join('')}</table></div>`
  const [zl,zb]=splitLead(a),[jl,jb]=splitLead(b)
  const n=speech.push([b,'ja-JP'])-1
- const jaP=`${jl?`<span class="lead ja" lang="ja">${esc(jl)}</span>`:''}<p class="ja" lang="ja">${plainRefs(jb)}</p>`
- const zhP=`<p class="zh-sub">${zl?esc(zl)+'。':''}${plainRefs(zb)}</p>`
+ const jaP=`${jl?`<div class="lead-ja ja" lang="ja">${markJa(jl)}</div>`:''}<p class="ja" lang="ja">${markJa(jb)}</p>`
+ const zhP=`<p class="zh-sub">${zl?'<b>'+markZh(zl)+'</b>。':''}${markZh(zb)}</p>`
  let inner
  if(state.mode==='listen')inner=`<div class="hide" data-act="reveal"><div class="cover">${icon('eye')}先听，听完再点开看原文</div><div hidden>${jaP}${zhP}</div></div>`
- else if(state.mode==='quiz')inner=`${zl?`<span class="lead">${esc(zl)}</span>`:''}<p class="zh">${plainRefs(zb)}</p><div class="hide" data-act="reveal"><div class="cover">${icon('eye')}先用日语说，再点开核对</div><div hidden>${jaP}</div></div>`
+ else if(state.mode==='quiz')inner=`${zl?`<div class="lead-zh">${markZh(zl)}</div>`:''}<p class="zh">${markZh(zb)}</p><div class="hide" data-act="reveal"><div class="cover">${icon('eye')}先用日语说，再点开核对</div><div hidden>${jaP}</div></div>`
  else inner=jaP+`<div class="hide small" data-act="reveal"><div class="cover">中文</div><div hidden>${zhP}</div></div>`
  return `<div class="para" data-n="${n}">${inner}<div class="acts"><button class="icon-btn" data-act="play" data-n="${n}" aria-label="朗读日语">${icon('play')}</button>${starBtn(id)}</div></div>`
 }
@@ -177,7 +199,7 @@ function vRead(id,page){
  <div class="seg">${MODES.map(([k,t])=>`<button class="${state.mode===k?'on':''}" data-act="mode" data-v="${k}">${t}</button>`).join('')}</div>
  <div class="playbar"><button class="btn primary small grow" data-act="playAll" id="playAll">${icon('play')}连续播放本节</button><button class="btn small ${state.pause?'on':''}" data-act="pause">跟读停顿 ${state.pause?'开':'关'}</button></div>
  <div class="progress-dots">${c.sections.map((x,i)=>`<i class="${i===idx?'cur':state.read[id+':'+x.page]?'read':''}"></i>`).join('')}</div></div>
- <div class="sec-title"><small>${esc(c.name)} · 原书 P${s.page}</small><h1>${esc(s.name)}</h1><small class="ja" lang="ja">${esc(s.ja)}</small></div>
+ <div class="sec-title"><small class="ja" lang="ja">${esc(c.ja)} · 原书 P${s.page}</small><h1 class="ja" lang="ja">${esc(s.ja)}</h1><small>${esc(s.name)}</small></div>
  ${s.items.map((it,i)=>renderItem(it,'s'+s.page+'_'+i)).join('')}
  <div class="footer"><div>${idx>0?`<a class="btn back" href="#read/${id}/${c.sections[idx-1].page}" aria-label="上一节">${icon('back')}</a>`:''}
  <button class="btn primary" data-act="finish" data-id="${id}" data-p="${s.page}">${isLast?'读完本章 ✓':'读完，下一节'} </button></div></div>`
@@ -212,14 +234,14 @@ function wordsBody(due,left){
  <div class="list"><a class="item" href="#study/saved"><div class="grow"><b>练习收藏的词</b><small>${db.terms.filter(t=>state.saved[t[0]]).length} 个</small></div>${icon('next')}</a></div>
  <h2>按领域</h2><div class="cats">`+db.cats.map((c,i)=>{
   const ts=db.terms.filter(t=>t[1]===i+1),l=ts.filter(t=>state.cards[t[0]]).length
-  return `<a class="cat" href="#cat/${i+1}"><span class="n">${String(i+1).padStart(2,'0')} · ${l}/${ts.length}</span><b>${esc(c[0])}</b>${bar(pct(l,ts.length))}</a>`}).join('')+'</div>'
+  return `<a class="cat" href="#cat/${i+1}"><span class="n">${String(i+1).padStart(2,'0')} · ${l}/${ts.length}</span><b class="ja" lang="ja">${esc(c[1])}</b><small style="font-size:12px">${esc(c[0])}</small>${bar(pct(l,ts.length))}</a>`}).join('')+'</div>'
 }
 function vCat(n){
  n=+n;const c=db.cats[n-1];if(!c)return vWords()
  let ts=db.terms.filter(t=>t[1]===n)
  const fresh=ts.filter(t=>!state.cards[t[0]]).length
  if(catStar)ts=ts.filter(t=>t[9])
- return head(String(n).padStart(2,'0')+' '+c[0],'words')+`<p class="note" style="margin:0 2px">${esc(c[2])}</p>
+ return head(String(n).padStart(2,'0')+' '+c[1],'words')+`<p class="ja" lang="ja" style="margin:0 2px">${esc(c[3])}</p><p class="note" style="margin:4px 2px 0">${esc(c[0])} · ${esc(c[2])}</p>
  <div class="row" style="margin:12px 0"><a class="btn primary grow" href="#study/cat${n}">${fresh?`学这一组 · 未学 ${fresh}`:'复习这一组'}</a></div>
  <div class="chips"><button class="${catStar?'':'on'}" data-act="catStar" data-v="0">全部 ${db.terms.filter(t=>t[1]===n).length}</button><button class="${catStar?'on':''}" data-act="catStar" data-v="1">★ 优先词</button></div>
  <div class="list">${ts.map(termRow).join('')}</div>`
@@ -245,7 +267,7 @@ function vStudy(){
  const t=terms[s.q[s.i]],[id,cat,zh,ja,kana,en,ab,cn,jp,star,p]=t,c=state.cards[id]
  const next=c?INTERVALS[Math.min(c.step,INTERVALS.length-1)]:1
  return head(s.title+' · '+(s.i+1)+'/'+s.q.length,s.back)+`<div class="bar" style="margin:0 2px 12px"><i style="width:${pct(s.i,s.q.length)}%"></i></div>
- <div class="card fc"><div class="front"><small>${esc(db.cats[cat-1][0])}${c?'':' · <span class="badge">新词</span>'}</small><h1 class="ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</h1>${playBtn(kana.split('／')[0],'ja-JP','听读音')}${s.shown?'':'<p class="sub">怎么读？什么意思？想好后点「看答案」</p>'}</div>
+ <div class="card fc"><div class="front"><small class="ja" lang="ja">${esc(db.cats[cat-1][1])}${c?'':' · <span class="badge">新词</span>'}</small><h1 class="ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</h1>${playBtn(kana.split('／')[0],'ja-JP','听读音')}${s.shown?'':'<p class="sub">怎么读？什么意思？想好后点「看答案」</p>'}</div>
  ${s.shown?`<div class="back"><div class="kana-big ja" lang="ja">${esc(kana)}</div><div class="zh-big">${esc(zh)}</div>
   <div class="detail"><p class="ja" lang="ja">${esc(jp)}</p><div class="row" style="justify-content:flex-end;margin:-4px -8px 0">${playBtn(jp,'ja-JP','朗读日语说明')}</div><p class="zh-sub">${esc(cn)}</p><div class="between"><span class="en">${esc(en)}</span>${playBtn(en.split('/')[0].trim(),'en-US')}</div>${ab&&ab!=='—'?`<p><b>${esc(ab)}</b></p>`:''}<div class="between"><small>${id} · 原书 P${p}</small>${starBtn(id)}</div></div></div>`:''}</div>
  ${s.shown?`<div class="grades"><button class="again" data-act="grade" data-v="0">不会<small>稍后再来</small></button><button data-act="grade" data-v="1">模糊<small>明天</small></button><button class="good" data-act="grade" data-v="2">记住了<small>${c?next+' 天后':'3 天后'}</small></button></div>`:`<button class="btn primary wide" data-act="show" style="margin-top:14px;min-height:56px">看答案</button>`}`
@@ -275,6 +297,7 @@ function vMe(){
  <a class="item" href="#refs"><div class="grow"><b>公开参考资料</b><small>40 项</small></div>${icon('next')}</a></div>
  <h2>设置</h2><div class="list">
  <div class="setting"><div><b>朗读语速</b></div>${opt('rate',[.75,.9,1,1.15],state.rate,v=>v+'×')}</div>
+ <div class="setting"><div><b>重点词注假名</b><br><small>课文中加粗词上方显示读音</small></div>${opt('furi',['1','0'],state.furi?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>单词卡自动发音</b></div>${opt('auto',['1','0'],state.auto?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>每天新词</b></div>${opt('daily',[5,10,20,30],state.daily)}</div>
  <div class="setting"><div><b>试听日语</b><br><small>没声音时看下方说明</small></div>${playBtn('確認したいことが一つあります。')}</div></div>
@@ -294,7 +317,7 @@ function vSaved(){
  return head('我的收藏','me')+(ts.length?`<div class="between"><h2>单词 ${ts.length}</h2><a class="btn small" href="#study/saved">练习</a></div><div class="list">${ts.map(termRow).join('')}</div>`:'')+
  (ss?`<h2>句子</h2>${ss}`:'')+(!ts.length&&!ss?'<p class="empty">在单词或课文里点 ☆ 就会收藏到这里。</p>':'')
 }
-const vPlan=()=>head('20 周学习计划','me')+`<p class="note" style="margin:0 2px 8px">教材原有的每周安排，可作为参考节奏。</p>`+db.weeks.map(([z,j],i)=>`<div class="card"><b>第 ${i+1} 周</b><p style="margin-top:4px">${esc(z.split('：').slice(1).join('：')||z)}</p><div class="between"><p class="ja sub" lang="ja" style="flex:1">${esc(j.split('：').slice(1).join('：')||j)}</p>${playBtn(j)}</div></div>`).join('')
+const vPlan=()=>head('20 周学习计划','me')+`<p class="note" style="margin:0 2px 8px">教材原有的每周安排，可作为参考节奏。</p>`+db.weeks.map(([z,j],i)=>`<div class="card"><b>第 ${i+1} 周</b><div class="between"><p class="ja" lang="ja" style="flex:1;margin-top:4px">${esc(j.split('：').slice(1).join('：')||j)}</p>${playBtn(j)}</div><p class="zh-sub">${esc(z.split('：').slice(1).join('：')||z)}</p></div>`).join('')
 const vRefs=()=>head('公开参考资料','me')+`<div class="list">${db.refs.map(([n,u,z,j])=>`<a class="item" href="${esc(u)}" target="_blank" rel="noopener"><div class="grow"><b style="color:var(--brand)">${esc(n)}</b><small>${esc(z.replace(/^中\s*/,''))}</small></div></a>`).join('')}</div>`
 
 /* ---------- 朗读 ---------- */
@@ -341,9 +364,21 @@ function step(){
  speechSynthesis.speak(u)
 }
 
+/* ---------- 查词浮层 ---------- */
+function lookup(w){
+ const id=dictForm[w.replace(/\s/g,'')],t=id&&terms[id],sh=$('#sheet')
+ const sp=speech.length
+ if(t){const [,cat,zh,ja,kana,en,ab,cn,jp,star,p]=t
+  sh.innerHTML=`<div class="sheet-card"><div class="between"><div><div class="kana-big ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</div><small class="ja" lang="ja">${esc(kana)}</small></div><div class="row">${playBtn(kana.split('／')[0])}${starBtn(id)}</div></div><div class="zh-big">${esc(zh)}</div><p class="ja" lang="ja">${esc(jp)}</p><p class="zh-sub">${esc(cn)}</p><small>${esc(en)} · ${id} · P${p}</small><button class="btn wide" data-act="closeSheet" style="margin-top:12px">关闭</button></div>`}
+ else sh.innerHTML=`<div class="sheet-card"><div class="between"><div class="kana-big ja" lang="ja">${esc(w)}</div>${playBtn(w)}</div><p class="sub">词典里没有单独收录这个词。</p><button class="btn wide" data-act="closeSheet" style="margin-top:12px">关闭</button></div>`
+ sh.hidden=false
+ const b=sh.querySelector('[data-act=play]');if(b)speak(+b.dataset.n,b)
+}
+function closeSheet(){$('#sheet').hidden=true;$('#sheet').innerHTML=''}
+
 /* ---------- 路由 ---------- */
 function route(){
- stopSpeech();speech=[];main.classList.remove('reader')
+ stopSpeech();speech=[];closeSheet();main.classList.remove('reader')
  const [tab='today',a,b]=(location.hash.slice(1)||'today').split('/')
  const group={today:'today',course:'course',chap:'course',read:'course',plan:'me',refs:'me',words:'words',cat:'words',study:'words',me:'me',saved:'me'}[tab]||'today'
  tabs.hidden=tab==='read'||tab==='study'
@@ -361,13 +396,17 @@ function rerender(keepScroll=true){const y=scrollY;speech=[];stopSpeech();
  if(tab==='words'){$('#wres').innerHTML=wordsBody();return}
  route();if(keepScroll)scrollTo(0,y)}
 
-main.addEventListener('click',e=>{
+document.addEventListener('click',e=>{
+ if(e.target.id==='sheet')return closeSheet()
  const el=e.target.closest('[data-act]');if(!el)return
  const act=el.dataset.act,v=el.dataset.v
  if(act==='play')return speak(+el.dataset.n,el)
  if(act==='playAll')return playAll(el)
  if(act==='pause'){state.pause=!state.pause;save();el.textContent='跟读停顿 '+(state.pause?'开':'关');el.classList.toggle('on',state.pause);return}
  if(act==='auto'){state.auto=v==='1';save();return rerender()}
+ if(act==='furi'){state.furi=v==='1';save();return rerender()}
+ if(act==='lookup'){e.stopPropagation();return lookup(el.dataset.w)}
+ if(act==='closeSheet'){return closeSheet()}
  if(act==='save'){const id=el.dataset.id;if(state.saved[id])delete state.saved[id];else state.saved[id]=1;save();el.classList.toggle('on',!!state.saved[id]);toast(state.saved[id]?'已收藏':'已取消收藏');return}
  if(act==='reveal'){el.querySelector('.cover')?.remove();el.querySelector('[hidden]')?.removeAttribute('hidden');el.removeAttribute('data-act');return}
  if(act==='term'){openTerm=openTerm===el.dataset.id?null:el.dataset.id;const box=el.closest('.term');box.outerHTML=termRow(terms[el.dataset.id]);return}
@@ -408,6 +447,7 @@ async function init(){
  try{
   const r=await fetch('./book.json');db=await r.json()
   terms=Object.fromEntries(db.terms.map(t=>[t[0],t]));chaps=Object.fromEntries(db.chap.map(c=>[c.id,c]))
+  buildDict()
   migrate()
   try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch{}
   route()
