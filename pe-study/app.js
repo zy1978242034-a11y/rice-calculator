@@ -53,7 +53,7 @@ function migrate(){
 
 /* ---------- 通用组件 ---------- */
 function toast(t){clearTimeout(toastTimer);const el=$('#toast');el.textContent=t;el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,2600)}
-const playBtn=(text,lang='ja-JP',label='')=>`<button class="icon-btn" data-act="play" data-n="${speech.push([text,lang])-1}" aria-label="${label||(lang==='ja-JP'?'朗读日语':'朗读英语')}">${icon('play')}</button>`
+const playBtn=(text,lang='ja-JP',label='',key='')=>`<button class="icon-btn" data-act="play" data-n="${speech.push([text,lang,key])-1}" aria-label="${label||(lang==='ja-JP'?'朗读日语':'朗读英语')}">${icon('play')}</button>`
 const starBtn=id=>`<button class="icon-btn ${state.saved[id]?'on':''}" data-act="save" data-id="${id}" aria-label="收藏">${icon('star')}</button>`
 const head=(title,back)=>`<div class="head">${back?`<a class="icon-btn" href="#${back}" aria-label="返回">${icon('back')}</a>`:''}<h1>${esc(title)}</h1></div>`
 const pct=(a,b)=>b?Math.round(a/b*100):0
@@ -131,7 +131,7 @@ function vToday(){
   <h3>跟读一句</h3><small>先听日语，跟着读 3 遍，再看译文</small>
   ${phrase?`<p class="ja" lang="ja" style="font-size:18px;font-weight:600;margin:8px 0;line-height:1.9">${markJa(phrase.ja)}</p>
   <div class="trans"><p class="zh-sub">${esc(phrase.zh)}</p></div>
-  <div class="between" style="margin-top:6px"><small>${phrase.c.id} · P${phrase.page}</small><div class="row">${playBtn(phrase.ja)}${starBtn(phrase.id)}<button class="icon-btn" data-act="newPhrase" aria-label="换一句">${icon('shuffle')}</button></div></div>`:''}
+  <div class="between" style="margin-top:6px"><small>${phrase.c.id} · P${phrase.page}</small><div class="row">${playBtn(phrase.ja,'ja-JP','',phrase.id)}${starBtn(phrase.id)}<button class="icon-btn" data-act="newPhrase" aria-label="换一句">${icon('shuffle')}</button></div></div>`:''}
  </div></div>
 
  <h2>总进度</h2>
@@ -180,7 +180,7 @@ function renderItem(it,id){
  if(type==='title')return `<div class="subhead ja" lang="ja">${esc(b)}<small>${esc(a)}</small></div>`
  if(type==='table')return `<div class="scroll"><table>${a.map((r,i)=>'<tr>'+r.map(x=>i?`<td>${esc(x)}</td>`:`<th>${esc(x)}</th>`).join('')+'</tr>').join('')}</table></div>`
  const [zl,zb]=splitLead(a),[jl,jb]=splitLead(b)
- const n=speech.push([b,'ja-JP'])-1
+ const n=speech.push([b,'ja-JP',id])-1
  const jaP=`${jl?`<div class="lead-ja ja" lang="ja">${markJa(jl)}</div>`:''}<p class="ja" lang="ja">${markJa(jb)}</p>`
  const zhP=`<p class="zh-sub">${zl?'<b>'+markZh(zl)+'</b>。':''}${markZh(zb)}</p>`
  let inner
@@ -211,8 +211,8 @@ function termRow(t){
  const open=openTerm===id,c=state.cards[id]
  return `<div class="term"><div class="t"><button class="grow" style="text-align:left" data-act="term" data-id="${id}">
   <span class="jw ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</span> ${kana.replace(/\s/g,'')!==ja.replace(/\s/g,'')?`<span class="kana">${esc(kana)}</span>`:''}<br><span class="zh-sub">${esc(zh)}</span>${c?` <span class="badge ${c.step>=3?'':'gray'}" style="font-size:11px">${c.step>=3?'掌握':'学习中'}</span>`:''}</button>
-  ${playBtn(kana.split('／')[0])}</div>
-  ${open?`<div class="detail"><p class="ja" lang="ja">${esc(jp)}</p><div class="row" style="justify-content:flex-end;margin:-4px -8px 0">${playBtn(jp,'ja-JP','朗读日语说明')}</div><div class="trans"><p class="zh-sub">${esc(cn)}</p></div><div class="between"><span class="en">${esc(en)}</span>${playBtn(en.split('/')[0].trim(),'en-US')}</div>${ab&&ab!=='—'?`<p><b>${esc(ab)}</b></p>`:''}<div class="between"><small>${id} · ${esc(db.cats[t[1]-1][0])} · 原书 P${p}</small>${starBtn(id)}</div></div>`:''}</div>`
+  ${playBtn(kana.split('／')[0],'ja-JP','','t:'+id)}</div>
+  ${open?`<div class="detail"><p class="ja" lang="ja">${esc(jp)}</p><div class="row" style="justify-content:flex-end;margin:-4px -8px 0">${playBtn(jp,'ja-JP','朗读日语说明','te:'+id)}</div><div class="trans"><p class="zh-sub">${esc(cn)}</p></div><div class="between"><span class="en">${esc(en)}</span>${playBtn(en.split('/')[0].trim(),'en-US')}</div>${ab&&ab!=='—'?`<p><b>${esc(ab)}</b></p>`:''}<div class="between"><small>${id} · ${esc(db.cats[t[1]-1][0])} · 原书 P${p}</small>${starBtn(id)}</div></div>`:''}</div>`
 }
 function searchTerms(q){
  const k=q.toLowerCase().replace(/\s/g,'')
@@ -267,9 +267,9 @@ function vStudy(){
  const t=terms[s.q[s.i]],[id,cat,zh,ja,kana,en,ab,cn,jp,star,p]=t,c=state.cards[id]
  const next=c?INTERVALS[Math.min(c.step,INTERVALS.length-1)]:1
  return head(s.title+' · '+(s.i+1)+'/'+s.q.length,s.back)+`<div class="bar" style="margin:0 2px 12px"><i style="width:${pct(s.i,s.q.length)}%"></i></div>
- <div class="card fc"><div class="front"><small class="ja" lang="ja">${esc(db.cats[cat-1][1])}${c?'':' · <span class="badge">新词</span>'}</small><h1 class="ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</h1>${playBtn(kana.split('／')[0],'ja-JP','听读音')}${s.shown?'':'<p class="sub">怎么读？什么意思？想好后点「看答案」</p>'}</div>
+ <div class="card fc"><div class="front"><small class="ja" lang="ja">${esc(db.cats[cat-1][1])}${c?'':' · <span class="badge">新词</span>'}</small><h1 class="ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</h1>${playBtn(kana.split('／')[0],'ja-JP','听读音','t:'+id)}${s.shown?'':'<p class="sub">怎么读？什么意思？想好后点「看答案」</p>'}</div>
  ${s.shown?`<div class="back"><div class="kana-big ja" lang="ja">${esc(kana)}</div>
-  <div class="detail"><p class="ja" lang="ja">${esc(jp)}</p><div class="row" style="justify-content:flex-end;margin:-4px -8px 0">${playBtn(jp,'ja-JP','朗读日语说明')}</div><div class="trans"><p class="zh-big">${esc(zh)}</p><p class="zh-sub">${esc(cn)}</p></div><div class="between"><span class="en">${esc(en)}</span>${playBtn(en.split('/')[0].trim(),'en-US')}</div>${ab&&ab!=='—'?`<p><b>${esc(ab)}</b></p>`:''}<div class="between"><small>${id} · 原书 P${p}</small>${starBtn(id)}</div></div></div>`:''}</div>
+  <div class="detail"><p class="ja" lang="ja">${esc(jp)}</p><div class="row" style="justify-content:flex-end;margin:-4px -8px 0">${playBtn(jp,'ja-JP','朗读日语说明','te:'+id)}</div><div class="trans"><p class="zh-big">${esc(zh)}</p><p class="zh-sub">${esc(cn)}</p></div><div class="between"><span class="en">${esc(en)}</span>${playBtn(en.split('/')[0].trim(),'en-US')}</div>${ab&&ab!=='—'?`<p><b>${esc(ab)}</b></p>`:''}<div class="between"><small>${id} · 原书 P${p}</small>${starBtn(id)}</div></div></div>`:''}</div>
  ${s.shown?`<div class="grades"><button class="again" data-act="grade" data-v="0">不会<small>稍后再来</small></button><button data-act="grade" data-v="1">模糊<small>明天</small></button><button class="good" data-act="grade" data-v="2">记住了<small>${c?next+' 天后':'3 天后'}</small></button></div>`:`<button class="btn primary wide" data-act="show" style="margin-top:14px;min-height:56px">看答案</button>`}`
 }
 function grade(v){
@@ -300,7 +300,7 @@ function vMe(){
  <div class="setting"><div><b>重点词注假名</b><br><small>课文中加粗词上方显示读音</small></div>${opt('furi',['1','0'],state.furi?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>单词卡自动发音</b></div>${opt('auto',['1','0'],state.auto?'1':'0',v=>v==='1'?'开':'关')}</div>
  <div class="setting"><div><b>每天新词</b></div>${opt('daily',[5,10,20,30],state.daily)}</div>
- <div class="setting"><div><b>试听日语</b><br><small>没声音时看下方说明</small></div>${playBtn('確認したいことが一つあります。')}</div></div>
+ <div class="setting"><div><b>试听日语</b><br><small>没声音时看下方说明</small></div>${playBtn('話す順序。','ja-JP','','s242_0')}</div></div>
  <div class="card"><p class="note"><b>没有声音？</b>关掉 iPhone 侧面静音开关，调大音量。朗读用的是系统语音：设置 → 辅助功能 → 朗读内容 → 声音 → 日语，下载一个日语声音效果更好。</p></div>
  <h2>数据</h2><div class="card"><p class="note">进度只存在这台手机的浏览器里。删除桌面图标或清除 Safari 网站数据会丢失，建议偶尔导出备份。</p>
  <div class="row" style="margin-top:12px"><button class="btn grow" data-act="export">导出备份</button><label class="btn grow">导入备份<input id="import" type="file" accept=".json,application/json" hidden></label></div>
@@ -313,41 +313,65 @@ function vSaved(){
  const ss=ids.filter(k=>k.startsWith('s')).map(k=>{
   const [p,i]=k.slice(1).split('_'),c=db.chap.find(c=>c.sections.some(s=>s.page==p));if(!c)return ''
   const it=c.sections.find(s=>s.page==p).items[i];if(!it||it[0]!=='pair')return ''
-  return `<div class="para"><a href="#read/${c.id}/${p}" class="sub">${c.id} ${esc(c.name)} · P${p} ›</a><p class="ja" lang="ja" style="margin-top:4px">${markJa(it[2])}</p><div class="trans"><p class="zh-sub">${esc(it[1])}</p></div><div class="acts">${playBtn(it[2])}${starBtn(k)}</div></div>`}).join('')
+  return `<div class="para"><a href="#read/${c.id}/${p}" class="sub">${c.id} ${esc(c.name)} · P${p} ›</a><p class="ja" lang="ja" style="margin-top:4px">${markJa(it[2])}</p><div class="trans"><p class="zh-sub">${esc(it[1])}</p></div><div class="acts">${playBtn(it[2],'ja-JP','',k)}${starBtn(k)}</div></div>`}).join('')
  return head('我的收藏','me')+(ts.length?`<div class="between"><h2>单词 ${ts.length}</h2><a class="btn small" href="#study/saved">练习</a></div><div class="list">${ts.map(termRow).join('')}</div>`:'')+
  (ss?`<h2>句子</h2>${ss}`:'')+(!ts.length&&!ss?'<p class="empty">在单词或课文里点 ☆ 就会收藏到这里。</p>':'')
 }
-const vPlan=()=>head('20 周学习计划','me')+`<p class="note" style="margin:0 2px 8px">教材原有的每周安排，可作为参考节奏。</p>`+db.weeks.map(([z,j],i)=>`<div class="card"><b>第 ${i+1} 周</b><div class="between"><p class="ja" lang="ja" style="flex:1;margin-top:4px">${esc(j.split('：').slice(1).join('：')||j)}</p>${playBtn(j)}</div><p class="zh-sub">${esc(z.split('：').slice(1).join('：')||z)}</p></div>`).join('')
+const vPlan=()=>head('20 周学习计划','me')+`<p class="note" style="margin:0 2px 8px">教材原有的每周安排，可作为参考节奏。</p>`+db.weeks.map(([z,j],i)=>`<div class="card"><b>第 ${i+1} 周</b><div class="between"><p class="ja" lang="ja" style="flex:1;margin-top:4px">${esc(j.split('：').slice(1).join('：')||j)}</p>${playBtn(j,'ja-JP','','w:'+i)}</div><p class="zh-sub">${esc(z.split('：').slice(1).join('：')||z)}</p></div>`).join('')
 const vRefs=()=>head('公开参考资料','me')+`<div class="list">${db.refs.map(([n,u,z,j])=>`<a class="item" href="${esc(u)}" target="_blank" rel="noopener"><div class="grow"><b style="color:var(--brand)">${esc(n)}</b><small>${esc(z.replace(/^中\s*/,''))}</small></div></a>`).join('')}</div>`
 
 /* ---------- 朗读 ---------- */
-let utter=null,queue=null
+let utter=null,queue=null,AUD={},playToken=0
+const player=new Audio();player.preload='auto'
 function cleanJa(t){return t.replace(/（[a-zA-Z][^）]*）|\[S[^\]]+\]/g,'').replace(/^(表現|回答例|質問|注意点|PE|設備担当|レビュー担当)\s+/,'').replace(/^[^。：]{1,9}：/,'').replaceAll('DRAM','ディーラム').replaceAll('NAND','ナンド').replaceAll('HBM','エイチビーエム').replace(/(\d)\s*nm/g,'$1ナノメートル')}
+/* 预生成音频：段落按句分文件，词条读音与释义各一个 */
+function filesFor(key){
+ if(!key)return null
+ if(/^s\d+_\d+$/.test(key)){const n=AUD[key];return n?Array.from({length:n},(_,k)=>`audio/s/${key}_${k}.m4a`):null}
+ const [k,v]=key.split(':')
+ if(k==='t')return [`audio/t/${v}.m4a`]
+ if(k==='te')return [`audio/t/${v}e.m4a`]
+ if(k==='w')return [`audio/w/${v}.m4a`]
+ return null
+}
+function playFile(src,done,fail){
+ const tok=++playToken
+ player.onended=()=>{if(tok===playToken)done()}
+ player.onerror=()=>{if(tok===playToken)fail()}
+ player.src=src;player.playbackRate=state.rate;player.defaultPlaybackRate=state.rate
+ const p=player.play();if(p&&p.catch)p.catch(err=>{if(tok===playToken&&err.name!=='AbortError')fail()})
+}
 function utterFor(text,lang){
  const u=new SpeechSynthesisUtterance(lang==='ja-JP'?cleanJa(text):text);u.lang=lang;u.rate=state.rate
  const v=speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-')===lang);if(v.length)u.voice=v.find(x=>/enhanced|premium|Kyoko|O-ren|Samantha/i.test(x.name))||v[0]
  return u
 }
 function stopSpeech(){
+ playToken++;try{player.pause()}catch{}
  if(queue){clearTimeout(queue.timer);const b=$('#playAll');if(b){b.innerHTML=icon('play')+'连续播放本节';b.classList.remove('stop')};queue=null}
  utter=null;try{speechSynthesis.cancel()}catch{}
  document.querySelectorAll('.playing,.speaking').forEach(e=>e.classList.remove('playing','speaking'))
 }
+function sysSpeak(text,lang,end){
+ if(!('speechSynthesis' in window)){toast('没有可用的语音');return end()}
+ const u=utterFor(text,lang);utter=u;u.onend=u.onerror=()=>{if(utter===u){utter=null;end()}};speechSynthesis.speak(u)
+}
 function speak(n,btn){
  const was=btn.classList.contains('playing');stopSpeech();if(was)return
- if(!('speechSynthesis' in window))return toast('这个浏览器不支持朗读，请用 Safari')
- const [text,lang]=speech[n],u=utterFor(text,lang)
- utter=u;btn.classList.add('playing')
- u.onend=u.onerror=()=>{if(utter===u){utter=null;btn.classList.remove('playing')}}
- speechSynthesis.speak(u)
+ const [text,lang,key]=speech[n],files=filesFor(key)
+ btn.classList.add('playing')
+ const end=()=>btn.classList.remove('playing')
+ if(!files)return sysSpeak(text,lang,end)
+ let i=0
+ const next=()=>{if(i>=files.length)return end();playFile(files[i++],()=>setTimeout(next,180),()=>{toast('音频加载失败，改用系统语音');sysSpeak(text,lang,end)})}
+ next()
 }
-const sentences=t=>cleanJa(t).split(/(?<=[。？！])/).map(x=>x.trim()).filter(x=>x.replace(/[。、\s]/g,'').length)
+const sentences=t=>cleanJa(t).split(/(?<=[。？！])/).map(x=>x.trim()).filter(x=>x.replace(/[。、？！\s「」]/g,'').length)
 function playAll(btn){
  if(queue){stopSpeech();return}
  stopSpeech()
- if(!('speechSynthesis' in window))return toast('这个浏览器不支持朗读，请用 Safari')
  const paras=[...document.querySelectorAll('.para[data-n]')]
- const items=paras.flatMap(p=>sentences(speech[+p.dataset.n][0]).map(t=>({p,t})))
+ const items=paras.flatMap(p=>{const [text,,key]=speech[+p.dataset.n],f=filesFor(key);return f?f.map(src=>({p,src})):sentences(text).map(t=>({p,t}))})
  if(!items.length)return
  queue={i:0,items,timer:0};btn.innerHTML=icon('stop')+'停止';btn.classList.add('stop')
  step()
@@ -358,10 +382,9 @@ function step(){
  if(!it){stopSpeech();toast('本节播放完了');return}
  document.querySelectorAll('.speaking').forEach(e=>e!==it.p&&e.classList.remove('speaking'))
  if(!it.p.classList.contains('speaking')){it.p.classList.add('speaking');it.p.scrollIntoView({behavior:'smooth',block:'center'})}
- const u=utterFor(it.t,'ja-JP');utter=u
- u.onend=()=>{if(queue!==q)return;q.i++;q.timer=setTimeout(step,state.pause?Math.max(1500,it.t.length*190/state.rate):300)}
- u.onerror=()=>{if(queue===q)stopSpeech()}
- speechSynthesis.speak(u)
+ const after=ms=>{if(queue!==q)return;q.i++;q.timer=setTimeout(step,state.pause?Math.max(1200,ms):300)}
+ if(it.src)playFile(it.src,()=>after((player.duration||2)*1000/state.rate*0.9+400),()=>{toast('音频加载失败');stopSpeech()})
+ else sysSpeak(it.t,'ja-JP',()=>after(it.t.length*190/state.rate))
 }
 
 /* ---------- 查词浮层 ---------- */
@@ -369,7 +392,7 @@ function lookup(w){
  const id=dictForm[w.replace(/\s/g,'')],t=id&&terms[id],sh=$('#sheet')
  const sp=speech.length
  if(t){const [,cat,zh,ja,kana,en,ab,cn,jp,star,p]=t
-  sh.innerHTML=`<div class="sheet-card"><div class="between"><div><div class="kana-big ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</div><small class="ja" lang="ja">${esc(kana)}</small></div><div class="row">${playBtn(kana.split('／')[0])}${starBtn(id)}</div></div><p class="ja" lang="ja">${esc(jp)}</p><div class="trans"><p class="zh-sub"><b>${esc(zh)}</b>　${esc(cn)}</p></div><small>${esc(en)} · ${id} · P${p}</small><button class="btn wide" data-act="closeSheet" style="margin-top:12px">关闭</button></div>`}
+  sh.innerHTML=`<div class="sheet-card"><div class="between"><div><div class="kana-big ja" lang="ja">${star?'<span class="star">★</span> ':''}${esc(ja)}</div><small class="ja" lang="ja">${esc(kana)}</small></div><div class="row">${playBtn(kana.split('／')[0],'ja-JP','','t:'+id)}${starBtn(id)}</div></div><p class="ja" lang="ja">${esc(jp)}</p><div class="trans"><p class="zh-sub"><b>${esc(zh)}</b>　${esc(cn)}</p></div><small>${esc(en)} · ${id} · P${p}</small><button class="btn wide" data-act="closeSheet" style="margin-top:12px">关闭</button></div>`}
  else sh.innerHTML=`<div class="sheet-card"><div class="between"><div class="kana-big ja" lang="ja">${esc(w)}</div>${playBtn(w)}</div><p class="sub">词典里没有单独收录这个词。</p><button class="btn wide" data-act="closeSheet" style="margin-top:12px">关闭</button></div>`
  sh.hidden=false
  const b=sh.querySelector('[data-act=play]');if(b)speak(+b.dataset.n,b)
@@ -448,6 +471,7 @@ async function init(){
   const r=await fetch('./book.json');db=await r.json()
   terms=Object.fromEntries(db.terms.map(t=>[t[0],t]));chaps=Object.fromEntries(db.chap.map(c=>[c.id,c]))
   buildDict()
+  fetch('./audio/index.json').then(r=>r.json()).then(j=>AUD=j).catch(()=>{})
   migrate()
   try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch{}
   route()
