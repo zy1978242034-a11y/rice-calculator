@@ -1,0 +1,33 @@
+:root{--teal:#6a3f9a;--teal2:#efe6f8;--cc:#6a3f9a}
+@media (prefers-color-scheme:dark){:root{--teal:#c39be0;--teal2:#2c2238;--cc:#c39be0}}
+.lvbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap}
+.ph{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.ph .zh{font-weight:650;font-size:15.5px;margin-bottom:6px}
+.lvl{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px dashed var(--line)}
+.lvl:first-of-type{border-top:0}
+.lvl .tagl{flex:none;font-size:11px;border-radius:8px;padding:1px 7px;margin-top:5px;color:#fff}
+.t1{background:#4f9a7a}.t2{background:#3f74a8}.t3{background:#8a5ab8}
+.lvl .jp{flex:1;font-size:17px;line-height:1.75}
+.lvl.playing .jp{color:var(--teal)}
+.ph .nt{font-size:13px;color:var(--sub);margin-top:4px}
+.dl{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.dl .who{flex:none;width:52px;font-size:12px;color:var(--sub);text-align:right;padding-top:6px}
+.dl .bub{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.dl.me .bub{background:var(--teal2);border-color:transparent}
+.dl .bub .jp{font-size:16.5px;line-height:1.75}
+.dl .bub .zh{font-size:13.5px;color:var(--sub)}
+.dl.playing .bub{outline:2px solid var(--teal)}
+.dl .hidden-jp{color:var(--sub);font-size:14px}
+.hidezh .dl .zh{display:none}
+.ngi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:10px 0}
+.ngi .bad{text-decoration:line-through;color:var(--red);font-size:15px}
+.ngi .good{font-size:16.5px;display:flex;gap:6px;align-items:flex-start;margin:4px 0}
+.ngi .good .jp{flex:1}
+.ngi .why{font-size:13px;color:var(--sub)}
+.pts{margin:6px 0 0;padding-left:20px}
+.pts li{margin:4px 0}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.modes .btn{font-size:14px;padding:8px 4px}
+.modes .btn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.flash .j{font-size:22px;line-height:1.6;font-weight:600}
+.flash .q{font-size:19px;font-weight:600;line-height:1.6}
