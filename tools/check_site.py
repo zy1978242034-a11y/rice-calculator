@@ -120,6 +120,21 @@ for t in lib_terms:
     elif t["a"][len("audio/"):] in have:
         exists("pe-library", t["a"])
 print(f"PE 学习库 {lib_pages} 页、学习路线 {course_n} 项、{len(lib_terms)} 个术语已核对（{sum(1 for t in lib_terms if t['a'].startswith('../') or t['a'][6:] in have)} 个有录音）。")
+# 7. 职场口语：每句录音任务与教材一致；已登记的录音文件都在
+sp = ROOT / "speak"
+sbook = json.loads((sp / "data/book.json").read_text(encoding="utf-8"))
+sjobs = {j[0] for j in json.loads((sp / "tools/jobs.json").read_text(encoding="utf-8"))}
+for u in sbook["units"]:
+    for i in range(len(u["ph"])):
+        for lv in (1, 2, 3):
+            if f"{u['id']}/p{i}_{lv}.m4a" not in sjobs:
+                bad(f"speak: 缺少录音任务 {u['id']} p{i}_{lv}")
+    for i in range(len(u["dlg"])):
+        if f"{u['id']}/d{i}.m4a" not in sjobs:
+            bad(f"speak: 缺少录音任务 {u['id']} d{i}")
+for rel in json.loads((sp / "audio/index.json").read_text(encoding="utf-8")):
+    exists("speak", "audio/" + rel)
+print(f"职场口语 {len(sbook['units'])} 课、{len(sjobs)} 条录音任务已核对。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
       f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
 if problems:
