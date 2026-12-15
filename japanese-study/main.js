@@ -1,4 +1,6 @@
 'use strict'
+// 语法板块开关：false 时只显示素材。语法内容和音频仍在 charon/ 里，改回 true 即可恢复（同时改一下 sw.js 首行的日期）。
+const GRAMMAR=false
 const $=q=>document.querySelector(q), V=$('#view'), esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const btn=(s,act,cls='')=>`<button class="${cls}" onclick="${act}">${s}</button>`, link=(s,id,c='')=>btn(s,`go('${id}')`,c)
 const mono=x=>`<span class="label">${esc(x)}</span>`, bar=(v,m)=>`<progress value="${Math.min(v,m)}" max="${m}"></progress>`
@@ -7,7 +9,7 @@ const icon=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 $('#search').innerHTML=icon(5)+' 查询'
 const art=`<svg aria-hidden="true" class="art" viewBox="0 0 440 250" preserveAspectRatio="xMaxYMax meet"><circle cx="306" cy="83" r="43" fill="#e8a27b"/><path d="M160 100h101m16 0h59m-49-11h129M195 110h113" stroke="#d5e0bf" opacity=".52"/><path fill="#739684" d="M0 240L145 150L180 156L244 102L267 105L320 150L365 134L440 166V250H0"/><path fill="#e7ebd8" d="M201 138L244 102L267 105L298 132L267 120L274 131L251 121L235 135L238 123Z"/><path fill="#456f5e" d="M0 240Q84 190 160 182T322 184L440 118V250H0"/><path d="M132 249Q187 196 280 194T440 177V250" fill="#285245"/><path fill="#12392e" d="M210 250Q318 207 440 204V250M367 222l20-48h-9l15-37 14 37h-9l20 48M408 224l16-36h-7l13-34 16 34v36"/><path d="M164 66l10 4 8-7m14-13 8 4 9-6" fill="none" stroke="#c3ceb4" stroke-width="2"/></svg>`
 const date=n=>new Date((n||Date.now())+32400000).toISOString().slice(0,10)
-let db,D,all,map,events={},stats={},days={},opt={s:20,g:4,q:10,rate:1,gap:4,repeat:2},day=date(),timer,route,quiz,search='',month=0
+let db,trial=false,D,all,map,events={},stats={},days={},opt={s:20,g:4,q:10,rate:1,gap:4,repeat:2},day=date(),timer,route,quiz,search='',month=0
 function toast(msg){$('#toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3600)}
 function kv(key,val){return new Promise((ok,no)=>{let t=db.transaction('kv',val===undefined?'readonly':'readwrite'),r=val===undefined?t.objectStore('kv').get(key):t.objectStore('kv').put(val,key);t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error)})}
 async function start(){
@@ -22,12 +24,13 @@ async function start(){
  let data=JSON.parse(new TextDecoder().decode(buf))
  D=data.book;pack={idx:data.idx,remote:true}
  }catch{
- D=await kv('book')||starter;pack=await kv('mp3')
+ D=await kv('book')||starter;trial=D===starter;pack=await kv('mp3')
  toast('未能加载在线教材，请联网刷新重试')
  }
  events=await kv('events')||{};Object.assign(opt,await kv('config'));cloud=await kv('cloud');index();recalc();render();sync()}
 }
 function index(){
+ if(!GRAMMAR)D={...D,g:[],units:Object.fromEntries(Object.entries(D.units).filter(([k])=>k[0]==='U')),appendix:{...D.appendix,G:[]}}
  all=D.s.concat(D.g);map=Object.fromEntries(all.map(x=>[x.id,x]))
  groupBook();for(const r of all){r.key=norm(JSON.stringify(r)+' '+(D.units[r.u].v||[]).filter(([w])=>r.t.includes(w)).flat().join(' '))}
 }
@@ -57,10 +60,10 @@ function render(top=true){
  if(dest!==route){opt.hideJP=false;opt.hideCN=false}
  route=dest
  let [r,a,b]=route.split('/'),tab=map[a]?.u?.[0]||a
- sounds=[];if(r!=='quiz')quiz=null;let nav=['home','U','G','practice','me']
- $('nav').innerHTML=nav.map((k,i)=>link(icon(i)+['今日','素材','语法','复习','我的'][i],k,(k===(r==='card'||r==='unit'||r==='study'?tab:r==='quiz'?'practice':r))?'chosen':'')).join('')
+ sounds=[];if(r!=='quiz')quiz=null;let nav=['home','U','G','practice','me'],label=['今日','素材','语法','复习','我的']
+ $('nav').innerHTML=nav.map((k,i)=>k==='G'&&!GRAMMAR?'':link(icon(i)+label[i],k,(k===(r==='card'||r==='unit'||r==='study'?tab:r==='quiz'?'practice':r))?'chosen':'')).join('')
  document.body.className=(opt.dark?'dark ':'')+(opt.big?'big':'')
- let fn={home,U:()=>catalog('U'),G:()=>catalog('G'),unit:()=>unit(a),card:()=>card(a),study:()=>groupPage(a),single:()=>card(a,true),search:find,practice,me,quiz:question,list:()=>list(a)}
+ let fn={home,U:()=>catalog('U'),G:()=>GRAMMAR?catalog('G'):home(),unit:()=>unit(a),card:()=>card(a),study:()=>groupPage(a),single:()=>card(a,true),search:find,practice,me,quiz:question,list:()=>list(a)}
  V.innerHTML=(fn[Object.hasOwn(fn,r)?r:'home']()||'')
  if(top)scrollTo(0,0)
  if(pack?.remote&&['study','card','single','quiz'].includes(r)){
@@ -74,13 +77,13 @@ const back=()=>btn('‹ 返回','history.back()','flat'),total=k=>D[k].filter(se
 const item=(sym,title,desc,to,right='',meter='')=>link(`<span class="sym">${sym}</span><span class="grow"><strong>${esc(title)}</strong><small>${esc(desc)}</small>${meter}</span><span class="num">${right}　›</span>`,to,'item')
 function next(k){let x=first(k);return x?'study/'+x.id:(k==='s'?'U':'G')}
 function home(){
- let t=days[day]||{s:0,g:0,q:0},keys=['s','g','q'],pct=Math.round(100*keys.reduce((n,k)=>n+(k!=='q'&&!first(k)?opt[k]:Math.min(t[k],opt[k])),0)/(opt.s+opt.g+opt.q)),n=due().length
+ let t=days[day]||{s:0,g:0,q:0},keys=GRAMMAR?['s','g','q']:['s','q'],pct=Math.round(100*keys.reduce((n,k)=>n+(k!=='q'&&!first(k)?opt[k]:Math.min(t[k],opt[k])),0)/keys.reduce((n,k)=>n+opt[k],0)),n=due().length
  let action=t.s<opt.s&&first('s')?next('s'):t.g<opt.g&&first('g')?next('g'):t.q<opt.q?'quiz/cn':first('s')?next('s'):first('g')?next('g'):'practice'
  return `<div class="hero">${art}<div class="sub">${day.replaceAll('-',' . ')}　日々の学び</div><h1>${pct===100?'今日达标':pct?'接着学吧':'今日の学習'}</h1><div>今日进度　${pct}%　·　${Math.floor((t.sec||0)/60)} 分钟</div>${link(pct===100?'继续加练 →':pct?'继续学习 →':'开始学习 →',action)}</div>
- ${D===starter?`<div class="note between"><div><b>暂时离线 · 体验内容</b><small>联网刷新可加载全书</small></div>${btn('重新加载','location.reload()','primary')}</div>`:''}
- ${pack?'<p class="sub">有声版 · 按组学习</p>':link('播放设置 →','me','link')}<div class="columns"><section><h2>今天的安排</h2>${keys.map((k,i)=>item('素文訳'[i],['搭配与表达','实用语法','汉译日自测'][i],i===2?'先开口，再核对答案':byId[first(k)?.id]?.title||'已学完整本',i===2?'quiz/cn':next(k),t[k]+' / '+opt[k],bar(t[k],opt[k]))).join('')}</section>
+ ${trial?`<div class="note between"><div><b>暂时离线 · 体验内容</b><small>联网刷新可加载全书</small></div>${btn('重新加载','location.reload()','primary')}</div>`:''}
+ ${pack?'<p class="sub">有声版 · 按组学习</p>':link('播放设置 →','me','link')}<div class="columns"><section><h2>今天的安排</h2>${keys.map(k=>{let i='sgq'.indexOf(k);return item('素文訳'[i],['搭配与表达','实用语法','汉译日自测'][i],i===2?'先开口，再核对答案':byId[first(k)?.id]?.title||'已学完整本',i===2?'quiz/cn':next(k),t[k]+' / '+opt[k],bar(t[k],opt[k]))}).join('')}</section>
  <section><h2>温故知新</h2>${item('復',n?'到期复习':'暂无到期项目','间隔回忆 · 听写 · 测验','practice',n)}
- <h2>全书进度</h2><div class="pair">${['s','g'].map((k,i)=>link(`<small>${i?'语法专题':'素材搭配'}</small><b class="today">${total(k)}</b> / ${D[k].length}${bar(total(k),D[k].length)}`,i?'G':'U','panel')).join('')}</div></section></div>`
+ <h2>全书进度</h2><div class="${GRAMMAR?'pair':''}">${(GRAMMAR?['s','g']:['s']).map((k,i)=>link(`<small>${i?'语法专题':'素材搭配'}</small><b class="today">${total(k)}</b> / ${D[k].length}${bar(total(k),D[k].length)}`,i?'G':'U','panel wide')).join('')}</div></section></div>`
 }
 function appendix(k){
  let pages=D.appendix?.[k]||[]
@@ -130,10 +133,10 @@ function rate(id,v){
  V.innerHTML=`<div class="panel"><h1>${old?'复习已记录':t===opt[k]?'已完成今日这部分':'已记录学习进度'}</h1><p>今天已学 ${t} 项，目标 ${opt[k]} 项。</p><div class="row">${link('回到今日','home','primary')}${first(k)?link('继续学习',next(k)):''}${link('查看本章练习','unit/'+map[id].u)}</div></div>`;scrollTo(0,0)
  }else go(next(k))
 }
-function find(){return back()+`<h1>查询</h1><input type="search" id="query" placeholder="中文、日语、假名或例句" value="${esc(search)}" oninput="search=this.value;results()"><div class="row bar">${['予定','ように','に／で','省略','可能形','ておく'].map(w=>btn(w,`$('#query').value=search='${w}';results()`,'chip')).join('')}</div><select onchange="results()" id="scope"><option>全部</option><option>素材</option><option>语法</option><option>例句</option></select><div id="results"></div>`}
+function find(){return back()+`<h1>查询</h1><input type="search" id="query" placeholder="中文、日语、假名或例句" value="${esc(search)}" oninput="search=this.value;results()"><div class="row bar">${(GRAMMAR?['予定','ように','に／で','省略','可能形','ておく']:['予定','都合','予約','連絡','仕事','電車']).map(w=>btn(w,`$('#query').value=search='${w}';results()`,'chip')).join('')}</div><select onchange="results()" id="scope">${(GRAMMAR?['全部','素材','语法','例句']:['全部','','','例句']).map((t,i)=>t&&`<option value="${i}">${t}</option>`).join('')}</select><div id="results"></div>`}
 function results(limit=40){
- let terms=search.trim().split(/\s+/).map(norm).filter(t=>t&&t!=='区别'),i=$('#scope').selectedIndex
- if(!terms.length){$('#results').textContent='可用空格组合搜索，例如「は が 区别」。';return}
+ let terms=search.trim().split(/\s+/).map(norm).filter(t=>t&&t!=='区别'),i=+$('#scope').value
+ if(!terms.length){$('#results').textContent='可用空格组合搜索，例如「'+(GRAMMAR?'は が 区别':'予定 立てる')+'」。';return}
  let l=(i===1?D.s:i===2?D.g:all).filter(r=>terms.every(t=>(i===3?norm(JSON.stringify(r.e)):r.key).includes(t)))
  let rank=r=>norm(r.t)===terms[0]?3:norm(r.t).startsWith(terms[0])?2:terms.some(t=>norm(r.t).includes(t))?1:0
  l.sort((a,b)=>rank(b)-rank(a))
@@ -142,7 +145,7 @@ function results(limit=40){
 }
 function practice(){
  return `<h1>复习与测验</h1><div class="panel"><div class="between"><strong>到期 ${due().length} 项</strong>${link('开始复习','quiz/due','primary')}</div><p class="sub">每轮最多 30 项。不会的项目 10 分钟后再练，其他按 1、3、7、14、30、60 天复习。</p></div>`+
- [['译','汉译日','先开口，再看参考表达','cn'],['聴','盲听辨识','听日语，回忆意思','listen'],['間','延迟回译','看中文，倒计时后播放','delay'],['選','选择测验','辨认搭配与语法专题','test'],['穴','例句填空','恢复句中省略的部分','cloze'],['総','综合小考','混合训练 · 最多 30 题','mix']].map(([s,t,d,m])=>item(s,t,d,'quiz/'+m)).join('')+item('誤','错题本','重新练习后答对可移出','list/wrong',all.filter(x=>st(x).wrong).length)+item('★','我的收藏','重点项目','list/star',all.filter(x=>st(x).star).length)+item('記','笔记','查看个人备注','list/note')
+ [['译','汉译日','先开口，再看参考表达','cn'],['聴','盲听辨识','听日语，回忆意思','listen'],['間','延迟回译','看中文，倒计时后播放','delay'],['選','选择测验',GRAMMAR?'辨认搭配与语法专题':'看中文，选出对应搭配','test'],['穴','例句填空','恢复句中省略的部分','cloze'],['総','综合小考','混合训练 · 最多 30 题','mix']].map(([s,t,d,m])=>item(s,t,d,'quiz/'+m)).join('')+item('誤','错题本','重新练习后答对可移出','list/wrong',all.filter(x=>st(x).wrong).length)+item('★','我的收藏','重点项目','list/star',all.filter(x=>st(x).star).length)+item('記','笔记','查看个人备注','list/note')
 }
 function list(a){let l=all.filter(r=>['wrong','star','note'].includes(a)&&st(r)[a]);return back()+`<h1>${a==='wrong'?'错题本':a==='note'?'笔记':'收藏'} · ${l.length}</h1>`+(l.length?link('集中练习','quiz/'+a,'primary')+l.map(tile).join(''):'还没有记录')}
 function shuffle(l){l=l.slice();for(let i=l.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l}
@@ -176,7 +179,7 @@ function question(){
  if(test){q.opts??=shuffle([r,...shuffle((g?D.g:D.s).filter(x=>x.t!==r.t)).slice(0,3)])
  options=q.opts.map((o,i)=>btn(esc(o.t),`choose(${i})`,'opt')).join('')}
  if(delay&&!q.show)setTimeout(()=>{if(quiz===q&&pos===q.i&&q.i===Number($('#step')?.dataset.i)&&!q.show&&route===q.route)play([jp])},opt.gap*1000)
- return back()+mono('第 '+(q.i+1)+' / '+q.rows.length+' 题'+(q.sample?' · 未学预练':''))+bar(q.i+1,q.rows.length)+`<div class="panel question"><small>${test?'选择对应的搭配或语法专题':cloze?'补全原句，允许自然变体':delay?opt.gap+' 秒后播放日语':listen?'盲听辨义':'请用日语表达'}<span id="step" data-i="${q.i}"></span></small><h2>${esc(prompt)}</h2>${listen?audioButton(jp):''}
+ return back()+mono('第 '+(q.i+1)+' / '+q.rows.length+' 题'+(q.sample?' · 未学预练':''))+bar(q.i+1,q.rows.length)+`<div class="panel question"><small>${test?GRAMMAR?'选择对应的搭配或语法专题':'选择对应的搭配':cloze?'补全原句，允许自然变体':delay?opt.gap+' 秒后播放日语':listen?'盲听辨义':'请用日语表达'}<span id="step" data-i="${q.i}"></span></small><h2>${esc(prompt)}</h2>${listen?audioButton(jp):''}
  ${q.show?`<hr><strong>${test?(q.chosen?'答对了':'再记一次')+' · '+esc(r.t):'参考答案'}</strong>${example([jp,cn])}<p>${esc(r.t)}</p>${test?btn('下一题','score(quiz.chosen)','primary'):`<div class="pair bar">${btn('再练','score(false)')}${btn('答对了','score(true)','primary')}</div>`}`:test?options:btn('核对答案','quiz.show=true;render()','primary')}</div>`
 }
 function choose(i){quiz.chosen=quiz.opts[i]===quiz.rows[quiz.i];quiz.show=true;render()}
@@ -285,10 +288,10 @@ function me(){
  <div class="between bar">${btn('‹','month--;render(false)')}${ym}${btn('›','month++;render(false)')}</div>
  <div class="calendar">${[...'日一二三四五六'].map(a=>'<small>'+a+'</small>').join('')}${'<span></span>'.repeat(m.getUTCDay())}${Array.from({length:n},(_,i)=>{let d=ym+'-'+String(i+1).padStart(2,'0');return `<span class="${dates.includes(d)?'studied':''} ${d===day?'current':''}">${i+1}</span>`}).join('')}</div>
  <p>已学 ${all.filter(seen).length}　掌握 ${all.filter(r=>st(r).level>=2).length}　错题 ${all.filter(r=>st(r).wrong).length}</p>
- <details><summary>学习明细</summary>${dates.reverse().map(d=>{let h=days[d];return `<p>${d} · ${Math.floor(h.sec/60)} 分钟<small>素材 ${h.s}　语法 ${h.g}　复习 ${h.rev}　答对 ${h.ok}/${h.q+h.test}</small></p>`}).join('')}</details></div>
- <h2>教材与记录</h2><div class="panel"><p>${D===starter?'体验内容': '完整教材'} · ${D.s.length} 搭配 / ${D.g.length} 语法</p>
+ <details><summary>学习明细</summary>${dates.reverse().map(d=>{let h=days[d];return `<p>${d} · ${Math.floor(h.sec/60)} 分钟<small>素材 ${h.s}　${GRAMMAR||h.g?`语法 ${h.g}　`:''}复习 ${h.rev}　答对 ${h.ok}/${h.q+h.test}</small></p>`}).join('')}</details></div>
+ <h2>教材与记录</h2><div class="panel"><p>${trial?'体验内容': '完整教材'} · ${D.s.length} 搭配${GRAMMAR?` / ${D.g.length} 语法`:''}</p>
  <div class="row">${btn('重新加载','location.reload()','primary')}${btn('导出进度','download()')}${btn('合并进度','pick(0)')}</div><small>进度备份含笔记，不含教材和登录信息。建议定期导出，清除网站数据会删除本机记录。</small></div>
- <details><summary>每日目标与显示</summary>${setting('s','搭配数',[5,10,15,20,25,30,40,50])}${setting('g','语法数',[1,2,3,4,5,6,8])}${setting('q','汉译日题数',[3,5,10,15,20,30])}<div class="row">${btn('深色模式',"toggle('dark')")}${btn('大字模式',"toggle('big')")}</div></details>
+ <details><summary>每日目标与显示</summary>${setting('s','搭配数',[5,10,15,20,25,30,40,50])}${GRAMMAR?setting('g','语法数',[1,2,3,4,5,6,8]):''}${setting('q','汉译日题数',[3,5,10,15,20,30])}<div class="row">${btn('深色模式',"toggle('dark')")}${btn('大字模式',"toggle('big')")}</div></details>
  <details><summary>日语语音与读音</summary>${setting('rate','朗读速度',[0.7,0.8,1,1.2])}${setting('gap','间隔或延迟（秒）',[1,2,3,4,5,8,10])}${setting('repeat','循环遍数',[2,3,5,10])}${btn(opt.kana?'关闭例句假名':'显示例句假名',"toggle('kana')")}<p class="sub">搭配和例句的假名为自动标注，多音词请结合语境核对。有声版优先播放 MP3，未收录的段落使用系统朗读。</p></details>
  ${cloudPanel()}<p class="sub">按日本时间统计。每 15 秒记录一次活跃学习时间。学习目标为建议量，可随时继续。</p>`
 }

@@ -8,7 +8,7 @@
 | 晶圆研习 · PE 现场日语 | [pe-study/](https://zy1978242034-a11y.github.io/rice-calculator/pe-study/) | 半导体 PE 入职准备：术语、章节、20 周计划、VOICEVOX 音频 |
 | 职场日语口语 | [speak/](https://zy1978242034-a11y.github.io/rice-calculator/speak/) | 入职前背诵用：25 个职场场景，每个说法分简单/标准/地道三档，示范对话可跟读和角色扮演，背诵卡与打卡 |
 | 影子跟读 · 100天 | [shadowing/](https://zy1978242034-a11y.github.io/rice-calculator/shadowing/) | 按日带练的日语影子跟读，VOICEVOX 音频 |
-| 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 日语例句与语法，Google Charon 音频，可选 Supabase 同步 |
+| 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 日语搭配素材（语法板块已隐藏，内容保留），Google Charon 音频，可选 Supabase 同步 |
 | 日和 · 日本原声 | [japanese/](https://zy1978242034-a11y.github.io/rice-calculator/japanese/) | 每日自动更新的公开日语视频听力清单 |
 | Fab English · 工程英语 | [english-study/](https://zy1978242034-a11y.github.io/rice-calculator/english-study/) | 工程英语词汇与复习 |
 | チョウの体重管理 | [chou/](https://zy1978242034-a11y.github.io/rice-calculator/chou/) | 饮食、体重、运动记录，详见 chou/README.md |
