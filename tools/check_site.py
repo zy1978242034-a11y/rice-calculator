@@ -156,6 +156,25 @@ for s in ks["scenes"]:
             bad(f"kaiwa: 场景 {s['id']} 关联了不存在的条目 {i}")
 print(f"日常口语 {len(ks['scenes'])} 场景、{len(kids)} 条目、{sum(map(len, kau.values()))} 句录音已核对。")
 
+bd = ROOT / "bunpo/data"
+bk, bau = (json.loads((bd / f"{n}.json").read_text(encoding="utf-8")) for n in ("book", "audio"))
+bids = {e["id"] for e in bk["entries"]}
+units = {f"e{i}" for i in bids} | {f"r{r['id']}" for r in bk["read"]} | {f"p{x['id']}" for x in bk["ex"]} | {f"s{i}" for i in range(len(bk["styles"]))}
+if units != set(bau):
+    bad(f"bunpo: 时间表与内容不一致 {sorted(units ^ set(bau))[:5]}")
+for u, m in bau.items():
+    exists("bunpo", f"audio/{u}.m4a")
+    last = 0
+    for k, v in m.items():
+        if not last <= v[0] < v[1]:
+            bad(f"bunpo: {u} {k} 的时间点无效")
+        last = v[1]
+refs = [(e["id"], i) for e in bk["entries"] for i in e["rel"]] + [(r["id"], i) for r in bk["read"] for i in r["ids"]] + [("索引", i) for _, i in bk["index"]] + [(f[0], x[2]) for f in bk["forms"] for x in f[1]]
+for a, i in refs:
+    if i not in bids:
+        bad(f"bunpo: {a} 关联了不存在的条目 {i}")
+print(f"语法大全 {len(bids)} 条、{len(bk['read'])} 篇短文、{len(bk['ex'])} 组练习、{sum(map(len, bau.values()))} 句录音已核对。")
+
 if problems:
     print(f"发现 {len(problems)} 个问题：")
     print("\n".join(problems[:200]))
