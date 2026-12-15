@@ -137,6 +137,25 @@ for rel in json.loads((sp / "audio/index.json").read_text(encoding="utf-8")):
 print(f"职场口语 {len(sbook['units'])} 课、{len(sjobs)} 条录音任务已核对。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
       f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
+# 日常口语表达大全：每个场景、条目都有录音文件，时间点有效，关联编号存在
+kd = ROOT / "kaiwa/data"
+ks, kdict, kau = (json.loads((kd / f"{n}.json").read_text(encoding="utf-8")) for n in ("scenes", "dict", "audio"))
+kids = {e["id"] for e in kdict["entries"]}
+for u in [f"s{s['id']}" for s in ks["scenes"]] + [f"e{i}" for i in sorted(kids)] + ["front"]:
+    exists("kaiwa", f"audio/{u}.m4a")
+    last = 0
+    for k, v in kau.get(u, {}).items():
+        if not last <= v[0] < v[1]:
+            bad(f"kaiwa: {u} {k} 的时间点无效")
+        last = v[1]
+    if not last:
+        bad(f"kaiwa: {u} 没有时间表")
+for s in ks["scenes"]:
+    for i in s["rel"]:
+        if i not in kids:
+            bad(f"kaiwa: 场景 {s['id']} 关联了不存在的条目 {i}")
+print(f"日常口语 {len(ks['scenes'])} 场景、{len(kids)} 条目、{sum(map(len, kau.values()))} 句录音已核对。")
+
 if problems:
     print(f"发现 {len(problems)} 个问题：")
     print("\n".join(problems[:200]))
