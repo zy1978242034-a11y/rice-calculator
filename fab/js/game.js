@@ -3,7 +3,8 @@ import { buildLine, limits, alarmOf, firstAffected, FAULT, PROC, SITES, mean, un
 import { PARTS, FTX } from './text.js'
 export const COST = { re: [10, 1], m2: [20, 2], std: [15, 1], mon: [45, 8], stop: 20, metro2: 5 }   // [分钟, 万円]；停机、换量测机为每小时
 export class Game {
-  constructor(def) { this.def = def; this.L = buildLine(def); this.p = PROC[def.proc]; this.lim = limits(def.proc); this.now = this.t0 = this.L.t0 + 0.05; this.cost = 0; this.risk = 0; this.acts = []; this.feed = []; this.hints = 0; this.done = null; this.nHist = this.L.lots.length }
+  constructor(def) { this.log = []; let d = 0; for (const n of ['stop', 'switchMetro', 'view', 're', 'std', 'mon', 'insp', 'hint', 'act']) { const f = Object.getPrototypeOf(this)[n]; this[n] = (...a) => { if (!d) this.log.push([n, a.map(x => x && x.meas ? { lot: x.i } : x)]); d++; try { return f.apply(this, a) } finally { d-- } } }
+    this.def = def; this.L = buildLine(def); this.p = PROC[def.proc]; this.lim = limits(def.proc); this.now = this.t0 = this.L.t0 + 0.05; this.cost = 0; this.risk = 0; this.acts = []; this.feed = []; this.hints = 0; this.done = null; this.nHist = this.L.lots.length }
   get lots() { return this.L.lots }
   get hours() { return this.now - this.t0 }
   bad(l) { return alarmOf(this.lots, l.i, this.lim, this.done && l.i >= this.done.before ? this.done.before : 0) }
@@ -40,4 +41,6 @@ export class Game {
     fs.forEach((f, i) => { if (ok[i]) this.L.fixed.add(i) }); this.L.stopped.clear(); this.L.metro2 = false; const fixAt = this.now; this.L.next = Math.max(this.L.next, this.now + this.p.dt); for (let i = 0; i < this.p.units.length * 5; i++) this.L.step()
     return this.done = { S, total, grade: total >= 85 ? 'S' : total >= 70 ? 'A' : total >= 50 ? 'B' : 'C', picks, firstLot, first, fs, ok: ok.map(Boolean), evs, fixAt, before, hours: this.hours, cost: this.cost, risk: this.risk, steps, solved: nOk === fs.length && !wrong }
   }
+  // 中途退出后按操作记录重放，回到同一状态
+  static restore(def, log) { const g = new Game(def); for (const [n, a] of log) g[n](...a.map(x => x && x.lot !== undefined && n === 're' ? g.lots[x.lot] : x)); return g }
 }

@@ -1,4 +1,5 @@
 // 理论：每一步是什么、为什么、怎么做。文字顺序 [ja, zh, en]。sec 为断面状态序列 [状态, 说明]。
+import { INTRO, STI, ALD, MEM, END, CPK, YIELD, DOE } from './theory2.js'
 export const STEPS = [
   { id: 'clean', tool: 'wet', sec: [['dirty', ['粒子や汚れが付いた状態', '表面有颗粒和污染', 'Particles and contamination on the surface']], ['bare', ['洗浄後のきれいな表面', '清洗后的干净表面', 'A clean surface after wet cleaning']]],
     n: ['洗浄', '清洗', 'Cleaning'], one: ['次の工程の前に、粒子と金属汚れを落とす', '进入下一步之前，去掉颗粒和金属污染', 'Remove particles and metals before the next step'],
@@ -9,7 +10,7 @@ export const STEPS = [
     ng: [['薬液の劣化で粒子が減らない', '药液老化，颗粒降不下来', 'Aged chemicals no longer reduce particles'], ['乾燥不良によるしみ', '干燥不良造成水痕', 'Watermarks from poor drying'], ['洗浄後の放置で自然酸化膜が付く', '洗完放太久，长出自然氧化膜', 'Native oxide grows when wafers wait too long']],
     meas: ['粒子の数と大きさ、金属の量、接触角。', '颗粒的数量和大小、金属含量、接触角。', 'Particle count and size, metal level, and contact angle.'], pe: ['膜の異常に見えても、原因が**前の洗浄**にあることがあります。粒子の位置と、洗浄からの経過時間を確認します。', '看起来是膜的问题，原因有时在**前面的清洗**。要看颗粒的位置，以及清洗后放了多久。', 'What looks like a film problem may come from the **clean before it**. Check where the particles sit and how long the wafers waited.'],
     q: ['なぜ炉に入れる直前に洗浄するのですか。', '为什么要在进炉之前清洗？', 'Why clean right before the furnace?'], a: ['高温では金属がシリコンの中へ広がり、あとから取り除けないからです。', '因为高温下金属会扩散进硅里，之后就去不掉了。', 'At high temperature metals diffuse into the silicon and can no longer be removed.'] },
-  { id: 'ox', tool: 'ox', case: 'c7', law: ['x² + A·x = B·(t + τ)', ['x：膜厚、t：時間、τ：初期膜の補正', 'x 为膜厚，t 为时间，τ 为初始膜厚的修正', 'x: thickness, t: time, τ: correction for initial oxide']], sec: [['bare', ['シリコンの表面', '硅表面', 'Bare silicon']], ['oxide', ['表面が酸化膜に変わる', '表面变成氧化膜', 'The surface turns into oxide']]],
+  { id: 'ox', tool: 'ox', case: 'c7', law: ['x² + A·x = B·(t + τ)', ['x：膜厚、t：時間、τ：初期膜の補正', 'x 为膜厚，t 为时间，τ 为初始膜厚的修正', 'x: thickness, t: time, τ: correction for initial oxide']], sec: [['sti', ['分離の溝ができた表面', '做好隔离槽的硅表面', 'Silicon with isolation in place']], ['oxide', ['表面が酸化膜に変わる', '表面变成氧化膜', 'The surface turns into oxide']]],
     n: ['熱酸化', '热氧化', 'Thermal oxidation'], one: ['シリコンの表面を、絶縁する酸化膜に変える', '把硅表面变成绝缘的氧化膜', 'Turn the silicon surface into insulating oxide'],
     what: ['約 800〜1200 ℃の炉で酸素や水蒸気を当て、シリコン自体を **SiO₂** に変えます。膜を載せるのではなく、表面が変わる工程です。', '在约 800～1200 ℃ 的炉子里通氧气或水汽，把硅本身变成 **SiO₂**。不是往上铺一层膜，而是表面自己变了。', 'In a furnace at about 800–1200 °C, oxygen or steam turns the silicon itself into **SiO₂**. Nothing is laid on top; the surface converts.'],
     why: ['トランジスタのゲートと基板の間には、薄くて漏れの少ない**絶縁膜**が必要です。熱酸化膜は界面の欠陥が少なく、質が高い膜です。', '晶体管的栅极和衬底之间需要又薄又不漏电的**绝缘膜**。热氧化膜界面缺陷少，质量高。', 'A transistor needs a thin, low-leakage **insulator** between gate and substrate. Thermal oxide has few interface defects and very good quality.'],
@@ -126,9 +127,13 @@ export const QUALITY = [
     ng: [['最初の思い付きに合う証拠だけを集める', '只收集符合第一印象的证据', 'Collecting only evidence that fits the first idea'], ['二つ以上のことを同時に変える', '同时改两个以上的条件', 'Changing two things at once'], ['原因が一つだと決めつける', '认定原因只有一个', 'Assuming there is only one cause']],
     pe: ['「違うと分かったこと」も成果です。**何を除外したか**を書き残すと、次の人が同じ調査を繰り返さずに済みます。', '“确认不是它”也是成果。写下**排除了什么**，下一个人就不用重复调查。', 'Knowing what it is not is also progress. Write down **what you ruled out** so the next person does not repeat it.'], q: ['A だけが薄く、表示はすべて正常です。最初に何を見ますか。', '只有 A 变薄，显示全部正常，先看什么？', 'Only A is thin and all readings look normal. What do you look at first?'], a: ['ヒーター出力や弁の開度など、結果として動く値を、ほかの号機と比べます。', '看加热功率、阀门开度等被动变化的值，并和其他机台比较。', 'Compare response values such as heater power and valve opening with the other tools.'] }
 ]
-export const ALL = [...STEPS, ...QUALITY]
+STEPS.splice(1, 0, STI); STEPS.splice(STEPS.findIndex(x => x.id === 'cvd') + 1, 0, ALD)
+QUALITY.splice(1, 0, CPK, YIELD); QUALITY.push(DOE)
+export { INTRO, MEM, END }
+export const CHAPTERS = [['ch0', INTRO], ['ch1', STEPS], ['ch2', MEM], ['ch3', END], ['ch4', QUALITY]]
+export const ALL = CHAPTERS.flatMap(c => c[1])
 // 断面各层的名称
-export const LAYER = { si: ['シリコン基板', '硅衬底', 'Silicon substrate'], ox: ['ゲート酸化膜', '栅氧化膜', 'Gate oxide'], poly: ['ポリシリコン', '多晶硅', 'Polysilicon'], gate: ['ゲート', '栅极', 'Gate'], resist: ['レジスト', '光刻胶', 'Resist'], exp: ['露光した部分', '曝光区域', 'Exposed area'], sd: ['ソース・ドレイン', '源极和漏极', 'Source and drain'], ild: ['層間絶縁膜', '层间绝缘膜', 'Interlayer dielectric'], plug: ['コンタクト', '接触孔金属', 'Contact plug'], metal: ['配線', '布线', 'Wiring'], dust: ['粒子', '颗粒', 'Particles'] }
+export const LAYER = { si: ['シリコン基板', '硅衬底', 'Silicon substrate'], ox: ['ゲート酸化膜', '栅氧化膜', 'Gate oxide'], poly: ['ポリシリコン', '多晶硅', 'Polysilicon'], gate: ['ゲート', '栅极', 'Gate'], resist: ['レジスト', '光刻胶', 'Resist'], exp: ['露光した部分', '曝光区域', 'Exposed area'], sd: ['ソース・ドレイン', '源极和漏极', 'Source and drain'], sti: ['素子分離', '隔离槽', 'Isolation'], ild: ['層間絶縁膜', '层间绝缘膜', 'Interlayer dielectric'], plug: ['コンタクト', '接触孔金属', 'Contact plug'], metal: ['配線', '布线', 'Wiring'], dust: ['粒子', '颗粒', 'Particles'] }
 // 新增设备的介绍（参观用）
 export const EXTRA = {
   wet: { tool: 'WET-01', name: ['洗浄装置', '湿法清洗机', 'Wet bench'], short: ['洗浄', '清洗', 'Clean'], th: 'clean' }, implant: { tool: 'IMP-01', name: ['イオン注入装置', '离子注入机', 'Ion implanter'], short: ['イオン注入', '离子注入', 'Implant'], th: 'imp' }, rtp: { tool: 'RTP-01', name: ['急速熱処理装置', '快速退火炉', 'Rapid thermal processor'], short: ['熱処理', '退火', 'Anneal'], th: 'rta' }, pvd: { tool: 'PVD-01', name: ['スパッタ装置', '溅射设备', 'Sputtering tool'], short: ['スパッタ', '溅射', 'Sputter'], th: 'metal' }

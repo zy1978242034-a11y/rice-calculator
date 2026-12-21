@@ -6,7 +6,7 @@
 |---|---|---|
 | PE 学习库 | [pe-library/](https://zy1978242034-a11y.github.io/rice-calculator/pe-library/) | 一条去重后的学习路线：《从硅到一位数据》《晶圆上的化学》《从电压到良率》与晶圆研习的相关章节按主题交错，含实操训练和合并术语卡 |
 | 晶圆研习 · PE 现场日语 | [pe-study/](https://zy1978242034-a11y.github.io/rice-calculator/pe-study/) | 半导体 PE 入职准备：术语、章节、20 周计划、VOICEVOX 音频 |
-| 虚拟晶圆厂 · 值班 PE | [fab/](https://zy1978242034-a11y.github.io/rice-calculator/fab/) | 3D 厂房里的异常排查模拟：8 个案例加随机值班，10 台设备剖面；理论模块讲解 11 个工艺步骤，配逐步变化的芯片断面；中文、日语、英语切换 |
+| 虚拟晶圆厂 · 值班 PE | [fab/](https://zy1978242034-a11y.github.io/rice-calculator/fab/) | 3D 厂房里的异常排查模拟：学习路线、26 页理论和 20 个小实验、10 台设备剖面、异常图鉴、读图练习、18 个案例加随机值班；中文、日语、英语切换，日语有录音 |
 | 职场日语口语 | [speak/](https://zy1978242034-a11y.github.io/rice-calculator/speak/) | 入职前背诵用：25 个职场场景，每个说法分简单/标准/地道三档，示范对话可跟读和角色扮演，背诵卡与打卡 |
 | 日常口语表达大全 | [kaiwa/](https://zy1978242034-a11y.github.io/rice-calculator/kaiwa/) | 《日本人日常口语表达大全·听说实战增订版》全书：160 个场景（听、跟读、分角色）、275 条表达辞典、回译与间隔复习、随身听、学习记录，VOICEVOX 音频 |
 | 日语语法大全 | [bunpo/](https://zy1978242034-a11y.github.io/rice-calculator/bunpo/) | 《现代实用日语语法大全·增补修订版》全书：337 条语法（含难度、语体标签）、活用与敬语总表、词形总图、97 组近义对照、40 组练习、22 篇短文精读、随身听、间隔复习、学习记录，VOICEVOX 音频 |

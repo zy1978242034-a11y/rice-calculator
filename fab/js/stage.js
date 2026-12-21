@@ -9,9 +9,10 @@ export class Stage {
     this.w = buildWorld(r); this.ins = {}; this.mode = 'over'; this.t = 0; this.inset = 0; this.side = 0; this.pins = []
     this.cam = new T.PerspectiveCamera(36, 1, 0.1, 320); this.camI = new T.PerspectiveCamera(36, 1, 0.1, 100)
     this.ray = new T.Raycaster(); this.fly = null; this.key = {}; this.joy = [0, 0]; this.yaw = 0; this.pitch = 0; this.slow = 0
-    addEventListener('resize', () => this.size()); this.bind(); this.last = performance.now(); this.r.setAnimationLoop(n => this.frame(n))
+    addEventListener('resize', () => this.size()); this.bind(); this.hot = this.last = performance.now(); for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) addEventListener(e, () => { this.hot = performance.now() }, { passive: true }); this.r.setAnimationLoop(n => this.frame(n))
   }
   static async make(cv) { const m = await import('../vendor/three.js'); const s = new Stage(cv); s.oc = new m.OrbitControls(s.cam, cv); Object.assign(s.oc, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: 1.45, minPolarAngle: 0.15, minDistance: 4, maxDistance: 180, screenSpacePanning: false }); s.oi = new m.OrbitControls(s.camI, cv); Object.assign(s.oi, { enableDamping: true, dampingFactor: 0.12, enablePan: false, minDistance: 3, maxDistance: 26, maxPolarAngle: 1.75, enabled: false }); s.size(); s.home(true); return s }
+  eco(v) { this.low = !!v; this.pr = v ? Math.min(1.25, devicePixelRatio || 1) : Math.min(2, devicePixelRatio || 1); this.size() }
   get W() { return innerWidth } get H() { return innerHeight }
   size() { const W = this.W, H = this.H; this.r.setPixelRatio(this.pr); this.r.setSize(W, H, false); this.off() }
   setInset(px, side = 0) { this.inset = px; this.side = side; this.off(); if (this.mode === 'in') this.frameIn(); }
@@ -46,11 +47,12 @@ export class Stage {
     if (this.mode !== 'in') this.w.update(this.t, dt)
   }
   frame(n, force) {
-    const raw = Math.max(0, (n - this.last) / 1000), dt = Math.min(0.05, raw); this.last = n; if (document.hidden && !force) return; if (this.paused && !force) return; this.t += dt; this.step(dt)
-    if (this.mode === 'over' && this.shadowed) this.r.shadowMap.autoUpdate = false; this.shadowTick = (this.shadowTick || 0) + 1; if (this.shadowed && this.shadowTick % 4 === 0) this.r.shadowMap.needsUpdate = true; this.shadowed = true
+    const gap = this.low ? 48 : n - this.hot < 1600 || this.fly || this.mode === 'walk' ? 0 : 30; if (!force && n - this.last < gap) return   // 没在操作时降到约 30 帧，省电模式约 20 帧
+    const raw = Math.max(0, (n - this.last) / 1000), dt = Math.min(0.06, raw); this.last = n; if ((document.hidden || this.paused) && !force) return; this.t += dt; this.step(dt)
+    if (!this.shadowed && this.mode !== 'in') { this.r.shadowMap.autoUpdate = false; this.r.shadowMap.needsUpdate = true; this.shadowed = true }   // 设备不动，阴影只算一次
     const cam = this.mode === 'in' ? this.camI : this.cam; this.r.render(this.mode === 'in' ? this.cur.scene : this.w.scene, cam)
     // 手机跟不上就降分辨率
-    if (raw > 0.034 && raw < 0.2) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 45 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.35); this.slow = 0; this.size() }
+    if (raw > 0.034 + gap / 1000 && raw < 0.25) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 45 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.35); this.slow = 0; this.size() }
     const v = new T.Vector3(), lim = this.side ? this.H : this.H - this.inset - 6, put = []
     for (const p of this.pins) { v.copy(p.v).project(cam); const x = (v.x + 1) / 2 * this.W, y = (1 - v.y) / 2 * this.H, num = p.cls && p.cls.includes('num'); p.w ||= num ? 28 : p.b.offsetWidth - 12; const ok = v.z < 1 && x > 4 && x < this.W - this.side - 4 && y > 62 && y < lim; if (!ok) { if (p.on !== 0) { p.b.style.display = 'none'; p.on = 0 } continue } put.push([p, Math.max(p.w / 2 + 4, Math.min(this.W - this.side - p.w / 2 - 4, x)), y, num]) }
     put.sort((a, b) => b[2] - a[2]); const box = []

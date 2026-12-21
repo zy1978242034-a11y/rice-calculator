@@ -20,6 +20,11 @@ export function sample(g, lg) {
   const s1 = lg === 'ja' ? (out ? `${a} 以降、${u}の${m}${met ? 'の測定値' : ''}が目標 ${T} nm に対し、最も${low ? '低い' : '高い'}ロットで ${v} nm まで${low ? '低下' : '上昇'}し、管理${low ? '下限' : '上限'}（${lim} nm）を外れました。` : `${a} 以降、${u}の${m}の面内均一性が悪化し、上限（${g.lim.ucl2.toFixed(2)} %）を超えました。平均値は ${v} nm です。`)
     : lg === 'zh' ? (out ? `${a} 以后，${all ? '所有机台' : u}的${m}${met ? '读数' : ''}偏离目标 ${T} nm，最${low ? '低' : '高'}的一批是 ${v} nm，超出管制${low ? '下限' : '上限'}（${lim} nm）。` : `${a} 以后，${u}的${m}面内均匀性变差，超过上限（${g.lim.ucl2.toFixed(2)} %）。平均值为 ${v} nm。`)
       : (out ? `Since ${a}, ${m.toLowerCase()}${met ? ' readings' : ''} on ${all ? 'all tools' : u.toLowerCase().replace(/ (\w)$/, x => x.toUpperCase())} moved away from the ${T} nm target. The ${low ? 'lowest' : 'highest'} lot was ${v} nm, ${low ? 'below the lower' : 'above the upper'} control limit (${lim} nm).` : `Since ${a}, within-wafer uniformity on ${u} got worse and exceeded its limit (${g.lim.ucl2.toFixed(2)} %). The mean was ${v} nm.`)
+  if (f0.id === 'none') { // 误报：只写事实，不写成异常
+    const x = D.first, y = x.avg.toFixed(d), lo = x.avg < T, q = (lo ? g.lim.lcl : g.lim.ucl).toFixed(d), k = L(UN(p, x.unit), lg), f = FTX.none
+    return [{ ja: `${x.id}（${k}）の${m}が ${y} nm となり、管理${lo ? '下限' : '上限'}（${q} nm）を 1 回だけ外れました。その後のロットは、管理限界の中に収まっています。`, zh: `${x.id}（${k}）的${m}为 ${y} nm，只有这一次超出管制${lo ? '下限' : '上限'}（${q} nm）。之后的批次都在管制界限内。`, en: `${x.id} (${k}) measured ${y} nm in ${m.toLowerCase()}, ${lo ? 'below the lower' : 'above the upper'} control limit (${q} nm). It was the only one; later lots stayed within limits.` }[lg],
+      { ja: `対象は ${x.id} の 1 ロットだけです。規格内であることを確認するまで保留にします。`, zh: `对象只有 ${x.id} 这 1 批。确认在规格内之前先扣留。`, en: `Only ${x.id} is involved. It is on hold until we confirm it is within spec.` }[lg], pl(L(f.why, lg)), pl(L(f.fix, lg)), pl(L(f.prev, lg))]
+  }
   const act = met && !multi
   const s2 = lg === 'ja' ? `対象は ${n === 1 ? `${a} の 1 ロットです。` : `${a}〜${z} の${all ? ' ' : `うち、${u}で処理した `}${n} ロットです。`}該当ロットは保留にし、${act ? '再測定します。' : '測定結果を確認してから処置を決めます。'}`
     : lg === 'zh' ? `对象是 ${n === 1 ? `${a} 这 1 批。` : `${a}〜${z} ${all ? '' : `中由 ${u} 处理`}的 ${n} 批。`}相关批次先扣留，${act ? '重新测量。' : '确认测量结果后再决定处置。'}`

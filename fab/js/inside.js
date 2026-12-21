@@ -3,16 +3,8 @@ import { T, M, Kit, box, cyl, torus, shell, Wafer } from './kit.js'
 import { SITES, PROC } from './sim.js'
 import { EN } from './en.js'
 import { buildSection } from './section.js'
-const V = (x, y, z) => new T.Vector3(x, y, z)
-const glow = c => { const m = new T.MeshBasicMaterial({ color: c, toneMapped: false }); return m }
-const add = (g, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m }
-let dotT; const dot = () => { if (dotT) return dotT; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(0.55, '#ffffffdd'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return dotT = new T.CanvasTexture(c) }
-class Dust { // 粒子：step(i, p, dt) 更新位置
-  constructor(g, n, size, color, opt = {}) { this.n = n; this.p = Array.from({ length: n }, () => ({ x: 0, y: -99, z: 0, a: 0 })); this.b = new T.BufferGeometry(); this.b.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(n * 3), 3)); this.m = new T.Points(this.b, new T.PointsMaterial({ size, map: dot(), color, transparent: true, depthWrite: false, opacity: 0.9, ...opt })); this.m.frustumCulled = false; g.add(this.m) }
-  tick(f, dt) { const a = this.b.attributes.position; for (let i = 0; i < this.n; i++) { f(this.p[i], i, dt); a.setXYZ(i, this.p[i].x, this.p[i].y, this.p[i].z) } a.needsUpdate = true }
-}
-const tempColor = d => new T.Color().setHSL(0.035 + Math.max(-0.03, Math.min(0.06, d * 0.004)), 1, 0.52)
-
+import { V, glow, add, Dust, tempColor } from './fx.js'
+import { SCENES } from './scenes.js'
 function cvd(g) {
   const k = new Kit(), G = 2.15
   shell(k, M.brush, [[2.0, -1.0], [2.25, -1.0], [2.25, 1.35], [2.0, 1.35]], G); shell(k, M.brush, [[0.35, -1.2], [2.25, -1.2], [2.25, -1.0], [0.35, -1.0]], G); shell(k, M.steel, [[0.2, 1.35], [2.3, 1.35], [2.3, 1.55], [0.2, 1.55]], G)
@@ -126,7 +118,7 @@ function pvd(g) {
   return { ext: [2.75, 2.4], cam: [V(0.4, 2.3, 6.8), V(0, 0.1, 0)], pins: [[[0.8, 1.1, 1.0], ['ターゲット', '靶材', 'Target'], ['膜の**材料そのもの**です。使うほど削れて減ります。', '就是膜的**原材料**，越用越薄。', 'The **film material itself**. It erodes with use.']], [[-0.5, 1.65, 0.7], ['磁石', '磁铁', 'Magnets'], ['電子を閉じ込めて**プラズマを濃く**します。回転して減り方をならします。', '把电子困住，让**等离子体更浓**，并旋转使靶材磨耗均匀。', 'Trap electrons to **densify the plasma**, and rotate to even out erosion.']], [[-0.8, 0.65, 0.7], ['アルゴンプラズマ', '氩等离子体', 'Argon plasma'], ['アルゴンイオン（青）がターゲットに当たり、**原子をはじき出します**。', '氩离子（蓝）撞击靶材，把**原子打出来**。', 'Argon ions (blue) strike the target and **knock atoms out**.']], [[0.3, -0.3, 1.1], ['ウェーハ', '晶圆', 'Wafer'], ['飛んできた原子が**膜になります**。', '飞过来的原子在这里**长成膜**。', 'Arriving atoms **build the film**.']], [[-2.9, 0.1, -0.9], ['アルゴンの入口', '氩气入口', 'Argon inlet'], ['反応しないガスを少しだけ流します。', '通入少量不参与反应的气体。', 'A small flow of inert gas.']]], set() { },
     tick(t, dt) { mg.rotation.y = t * 1.2; film.scale.y = 0.001 + (t % 8) / 8 * 0.09; film.position.y = -0.36 + film.scale.y / 2; ar.tick(p => { p.t = (p.t + dt * 1.8) % 1; p.x = p.r * Math.cos(p.a); p.z = p.r * Math.sin(p.a); p.y = 0.62 + p.t * 0.34 }, dt); cu.tick(p => { p.t += dt * 0.75; if (p.t > 1 || p.r === undefined) { p.t = p.t % 1; p.a = Math.random() * 6.28; p.r = 0.55 + Math.random() * 0.6; p.vx = (Math.random() - 0.5) * 1.1; p.vz = (Math.random() - 0.5) * 1.1 } p.x = p.r * Math.cos(p.a) + p.vx * p.t; p.z = p.r * Math.sin(p.a) + p.vz * p.t; p.y = 0.95 - p.t * 1.28 }, dt) } }
 }
-const BUILD = { cvd, etch, ox, cmp, litho, metro, wet, implant, rtp, pvd }
+const BUILD = { cvd, etch, ox, cmp, litho, metro, wet, implant, rtp, pvd, ...SCENES }
 export function buildInside(id, env) {
   if (id === 'section') return Object.assign(buildSection(env), { id })
   const scene = new T.Scene(); scene.background = new T.Color('#d5dde1'); scene.environment = env; scene.environmentIntensity = 0.6; scene.add(new T.HemisphereLight('#fff', '#93a2aa', 0.8)); const d = new T.DirectionalLight('#fff8ee', 1.6); d.position.set(3, 7, 6); scene.add(d)

@@ -103,10 +103,11 @@ export const FAULT = {
   typhoon: { proc: 'ox', part: 'atm', all: true, env: true, f(s, e, c) { s.atm -= 50 * c.m * Math.sin(Math.PI / 2 * ramp(c.h, 14)) } },
   tcb: { proc: 'ox', part: 'tcb', step: true, f(s, e, c) { const d = 6.5 * c.m; s.Tb -= d; e.tcb = d } },
   leak: { proc: 'ox', part: 'leak', f(s, e, c) { s.h2o += 9 * c.m * ramp(c.h, 10) } },
-  metro: { proc: '*', part: 'metro', all: true, step: true, f(s, e, c) { e.metro = -0.016 * c.m } }
+  metro: { proc: '*', part: 'metro', all: true, step: true, f(s, e, c) { e.metro = -0.016 * c.m } },
+  none: { proc: '*', part: 'none', all: true, step: true, none: true, f() { } }   // 没有故障：只是偶然跳出 3σ 一次
 }
 // 每道工序可选的原因（下结论时的选项）
-export const CAUSES = { cvd: ['heater', 'tc', 'mfc', 'gauge', 'shower', 'metro'], ox: ['typhoon', 'tcb', 'leak', 'metro'], etch: ['season', 'fring', 'rf', 'egas', 'metro'], cmp: ['dresser', 'slurry', 'retainer', 'pre', 'metro'] }
+export const CAUSES = { cvd: ['heater', 'tc', 'mfc', 'gauge', 'shower', 'metro', 'none'], ox: ['typhoon', 'tcb', 'leak', 'metro', 'none'], etch: ['season', 'fring', 'rf', 'egas', 'metro', 'none'], cmp: ['dresser', 'slurry', 'retainer', 'pre', 'metro', 'none'] }
 
 // ───────── 产线 ─────────
 export class Line {
@@ -181,13 +182,14 @@ export function buildLine(cfg) {
       if (a && l.t < on) { ok = false; break }
       if (a) { if (!cfg.faults.some(f => l.t >= f.on && L.hits(f, l.unit))) ok = false; al = a; break }
     }
-    if (ok && al && (!cfg.accept || cfg.accept(L, al))) { L.alarm = al; L.alarmLot = L.lots.length - 1; for (let j = 0; j < (cfg.extra ?? 1); j++) L.step(); L.t0 = L.lots.at(-1).t; L.seedUsed = L.cfg.seed; return L }
+    if (ok && al && (!cfg.accept || cfg.accept(L, al))) { L.alarm = al; L.alarmLot = L.lots.length - 1; for (let j = 0; j < (cfg.extra ?? 1); j++) L.step(); L.t0 = L.lots.at(-1).t; if (cfg.faults[0].id === 'none' && (al !== 'r1' || L.lots.length > 62 || L.lots.slice(L.alarmLot + 1).some(q => alarmOf(L.lots, q.i, lim)))) continue; L.seedUsed = L.cfg.seed; return L }
   }
   throw new Error('no line for ' + JSON.stringify(cfg.faults))
 }
 // 真正受影响的第一批（真实值或测量值偏移超过 1σ）
 export function firstAffected(L, fi) {
   const f = L.cfg.faults[fi], lim = limits(L.cfg.proc)
+  if (FAULT[f.id].none) return L.lots[L.alarmLot]
   if (FAULT[f.id].step) return L.lots.find(l => l.t >= f.on && L.hits(f, l.unit))
   const clean = L.p.base(), v0 = SITES.map(([r, th]) => L.p.value(clean, r, th))
   for (const l of L.lots) { if (l.t < f.on || !L.hits(f, l.unit)) continue
