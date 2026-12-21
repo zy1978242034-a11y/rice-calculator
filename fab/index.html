@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#cdd7dc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="虚拟晶圆厂">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<title>虚拟晶圆厂 · 值班 PE</title>
+</head>
+<body>
+<canvas id="gl" aria-label="3D 厂房"></canvas>
+<div id="pins"></div>
+<div id="hud"></div>
+<div id="tools"></div>
+<div id="joy" hidden><i></i></div>
+<section id="sheet"><button id="grab" aria-label="展开或收起面板"><i></i></button><div id="body"></div></section>
+<nav id="tabs"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="boot">正在布置厂房…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
