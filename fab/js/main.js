@@ -179,6 +179,6 @@ body.addEventListener('change', e => { const k = e.target.dataset.s; if (!k) ret
 body.addEventListener('input', e => { const t = e.target; if (t.dataset.k) { (S.knob[S.tool] ||= {})[t.dataset.k] = +t.value; applyKnob(S.tool) } if (t.dataset.r) saveRep(t) })
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (st) { sheet(S.sheet); if (S.page === 'home' && !S.tool && st.mode === 'over') st.home() } }, 150) })
 
-try { st = await Stage.make($('#gl')); st.onPick = tapSite; sheet(1); st.home(true); pinsWorld(); render(); $('#boot').style.opacity = 0; setTimeout(() => $('#boot').remove(), 450) } catch (e) { console.error(e); $('#boot').textContent = '这台设备打不开 3D 画面（WebGL）。请更新系统，或换一个浏览器再试。' }
+try { st = await Stage.make($('#gl')); st.onPick = tapSite; sheet(1); st.home(true); pinsWorld(); render(); $('#boot').style.opacity = 0; setTimeout(() => $('#boot').remove(), 450) } catch (e) { console.error(e); let gl = null; try { gl = document.createElement('canvas').getContext('webgl2') } catch { } $('#boot').style.padding = '24px'; $('#boot').textContent = gl ? '页面启动出错：' + e.message + '。请刷新重试。' : '这台设备或浏览器不支持 3D 画面（WebGL 2）。请更新系统，或换一个浏览器再试。' }
 window.__fab = { S, A, get st() { return st } }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { })
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { })

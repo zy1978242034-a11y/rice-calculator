@@ -24,4 +24,4 @@
     node fab/tools/test_cases.mjs   # 案例和 200 个随机案例都能生成，文字齐全
     node fab/tools/test_game.mjs    # 按标准解法和错误结论各打一遍，检查评分
 
-改动文件后，把 `sw.js` 里的 `fab-v1` 加一，旧的离线缓存才会清理。
+改动文件后，把 `sw.js` 里的 版本号（`fab-v2`）加一，旧的离线缓存才会清理。
