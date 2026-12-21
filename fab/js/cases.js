@@ -1,5 +1,5 @@
 import { PROC, FAULT, CAUSES, rng } from './sim.js'
-import { FTX } from './text.js'
+import { EN } from './en.js'
 // 固定案例。on 为故障开始的小时数（从记录开头算）；pm/events 为保养履历，t 为相对时间
 export const CASES = [
   { id: 'c1', star: 1, title: ['端だけが薄い', '只有边缘变薄'], proc: 'cvd', seed: 11, startLot: 401, faults: [{ id: 'heater', unit: 'B', m: 1.1, on: 13 }], hours: {},
@@ -28,6 +28,7 @@ export const CASES = [
     brief: [['先輩 PE・岡田', '「全部のチャンバーが少し下がって、**C だけ余計に下がって** います。原因は一つとは限りません。」', '“所有腔体都低了一点，**只有 C 低得更多**。原因不一定只有一个。”']],
     events: [{ t: 8, ja: 'B：ヒーター点検、異常なし', zh: 'B：检查加热器，无异常' }] }
 ]
+for (const x of CASES) { const o = EN.CASES[x.id]; x.title.en = o.title; x.brief.forEach((b, i) => { b[0] = EN.WHO[b[0]]; b.t3 = [b[1], b[2], o.brief[i]] }); x.events.forEach((e, i) => { e.t3 = [e.ja, e.zh, o.ev[i]] }) }
 export function randomCase(seed) {
   const r = rng(seed), proc = r.pick(['cvd', 'cvd', 'etch', 'cmp', 'ox']), P = PROC[proc]
   const id = r.pick(CAUSES[proc]), unit = r.pick(P.units), on = (24 + Math.floor(r() * 10)) * P.dt, all = FAULT[id].all
@@ -35,10 +36,12 @@ export function randomCase(seed) {
   const hours = { rfh: { A: 180, B: 90 }, ringh: { A: 210, B: 240 }, dressh: { 1: 11, 2: 15 }, reth: { 1: 35, 2: 41 } }
   if (id === 'fring') hours.ringh[unit] = 470; if (id === 'dresser') hours.dressh[unit] = 36; if (id === 'retainer') hours.reth[unit] = 92
   const pm = id === 'season' ? [{ unit, reset: 'rfh', t: on }] : [], n = { cvd: ['', ' チャンバー'], etch: ['', ' チャンバー'], cmp: ['', ' 号機'], ox: ['', ''] }[proc][1], other = r.pick(P.units)
-  const events = [{ t: on * r.range(0.3, 0.9), ja: `${other}${n}：定期点検、異常なし`, zh: `${other}：定期点检，无异常` }]
-  if (id === 'season') events.push({ t: on - 0.3, ja: `${unit}${n}：定期 PM 完了、ダミー 3 枚で復帰`, zh: `${unit}：保养完成，跑 3 片假片后复机`, key: 1 })
-  if (id === 'tcb') events.push({ t: on - 0.5, ja: `${unit}：下部熱電対の交換`, zh: `${unit}：更换下区热电偶`, key: 1 })
-  if (id === 'metro') events.push({ t: on - 0.3, ja: 'METRO-1：定期点検', zh: 'METRO-1：定期点检', key: 1 })
-  return { id: 'r' + seed, random: true, star: 2, title: ['ランダム当直', '随机值班'], proc, seed: seed * 13 + 7, startLot: 5000 + Math.floor(r() * 3000), faults, hours, pm, extra: 2,
-    brief: [['班長・佐々木', '「アラームが出ました。**まだ原因は分かりません**。確認をお願いします。」', '“出报警了，**还不知道原因**。请确认一下。”']], events }
+  const E = EN.EVR, events = [{ t: on * r.range(0.3, 0.9), en: E.chk(other), ja: `${other}${n}：定期点検、異常なし`, zh: `${other}：定期点检，无异常` }]
+  if (id === 'season') events.push({ t: on - 0.3, en: E.pm(unit), ja: `${unit}${n}：定期 PM 完了、ダミー 3 枚で復帰`, zh: `${unit}：保养完成，跑 3 片假片后复机`, key: 1 })
+  if (id === 'tcb') events.push({ t: on - 0.5, en: E.tcb(unit), ja: `${unit}：下部熱電対の交換`, zh: `${unit}：更换下区热电偶`, key: 1 })
+  if (id === 'metro') events.push({ t: on - 0.3, en: E.metro(), ja: 'METRO-1：定期点検', zh: 'METRO-1：定期点检', key: 1 })
+  events.forEach(e => { e.t3 = [e.ja, e.zh, e.en] })
+  const brief = [[EN.WHO['班長・佐々木']]]; brief[0].t3 = ['「アラームが出ました。**まだ原因は分かりません**。確認をお願いします。」', '“出报警了，**还不知道原因**。请确认一下。”', '“We have an alarm and **do not know the cause yet**. Please look into it.”']
+  return { id: 'r' + seed, random: true, star: 2, title: ['ランダム当直', '随机值班', 'Random shift'], proc, seed: seed * 13 + 7, startLot: 5000 + Math.floor(r() * 3000), faults, hours, pm, extra: 2,
+    brief, events }
 }

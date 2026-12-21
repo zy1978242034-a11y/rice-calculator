@@ -15,7 +15,8 @@
 
 ## 文件
 
-- `js/sim.js` 工艺模型、17 种故障、产线和 SPC 判定；`js/game.js` 调查动作和评分；`js/cases.js` 8 个固定案例和随机案例；`js/text.js` 日中文本。
+- `js/sim.js` 工艺模型、17 种故障、产线和 SPC 判定；`js/game.js` 调查动作和评分；`js/cases.js` 8 个固定案例和随机案例；`js/text.js` 日中文本，`js/en.js` 英文，`js/i18n.js` 界面文字和语言切换（中文、日语、英语，每次只显示一种，网址加 `?lang=ja` 可直接指定）。
+- `js/theory.js` 理论：11 个工艺步骤和 4 个品质主题的三语内容；`js/section.js` 随步骤变化的 3D 芯片断面。
 - `js/world.js` 厂房；`js/inside.js` 设备剖面；`js/stage.js` 相机和操作；`js/chart.js` 图表；`js/main.js` 界面；`js/report.js` 日语报告。
 - `vendor/three.js` 由 `tools/vendor_entry.js` 用 esbuild 打包（three 0.188.0，MIT）。
 
@@ -24,4 +25,4 @@
     node fab/tools/test_cases.mjs   # 案例和 200 个随机案例都能生成，文字齐全
     node fab/tools/test_game.mjs    # 按标准解法和错误结论各打一遍，检查评分
 
-改动文件后，把 `sw.js` 里的 版本号（`fab-v2`）加一，旧的离线缓存才会清理。
+改动文件后，把 `sw.js` 里的 版本号（`fab-v3`）加一，旧的离线缓存才会清理。

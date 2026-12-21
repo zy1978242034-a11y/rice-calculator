@@ -14,15 +14,16 @@
 <title>虚拟晶圆厂 · 值班 PE</title>
 </head>
 <body>
-<canvas id="gl" aria-label="3D 厂房"></canvas>
+<canvas id="gl"></canvas>
 <div id="pins"></div>
 <div id="hud"></div>
 <div id="tools"></div>
 <div id="joy" hidden><i></i></div>
-<section id="sheet"><button id="grab" aria-label="展开或收起面板"><i></i></button><div id="body"></div></section>
+<section id="sheet"><button id="grab" ><i></i></button><div id="body"></div></section>
 <nav id="tabs"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
-<div id="boot">正在布置厂房…</div>
+<div id="cap" role="status" hidden></div>
+<div id="boot"></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

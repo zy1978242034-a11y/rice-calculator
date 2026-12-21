@@ -1,7 +1,7 @@
 // 虚拟晶圆厂：先走网络（拿到最新版），断网时用缓存。只清理以 fab- 开头的旧缓存。
-const CACHE = 'fab-v2'
+const CACHE = 'fab-v3'
 const CORE = ['./', './index.html', './style.css', './manifest.webmanifest', './icon.svg', './icon180.png', './icon512.png', './vendor/three.js',
-  './js/main.js', './js/stage.js', './js/world.js', './js/inside.js', './js/kit.js', './js/chart.js', './js/game.js', './js/sim.js', './js/cases.js', './js/text.js', './js/store.js', './js/report.js']
+  './js/main.js', './js/stage.js', './js/world.js', './js/inside.js', './js/kit.js', './js/chart.js', './js/game.js', './js/sim.js', './js/cases.js', './js/text.js', './js/store.js', './js/report.js', './js/i18n.js', './js/en.js', './js/theory.js', './js/section.js']
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('fab-') && k !== CACHE) await caches.delete(k)

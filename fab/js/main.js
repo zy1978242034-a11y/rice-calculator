@@ -1,184 +1,204 @@
 import { Stage } from './stage.js'
 import { Game, COST } from './game.js'
 import { CASES, randomCase } from './cases.js'
-import { PROC, SITES, CAUSES, FAULT, mean, unif, siteInterp, posRange } from './sim.js'
+import { PROC, SITES, CAUSES, FAULT, mean, unif, siteInterp } from './sim.js'
 import { PROCTX, VISIT, PARAM, KNOB, TWEAK, PARTS, FTX, ALARM, TERMS } from './text.js'
+import { STEPS, QUALITY, ALL, LAYER, EXTRA, SHORT, TH_OF } from './theory.js'
 import { trend, waferMap } from './chart.js'
 import { ramp } from './kit.js'
 import { UNIT_COLOR } from './world.js'
 import { store } from './store.js'
 import { sample, compose, SEC, PHRASE, UN } from './report.js'
+import { L, t, tx, lang, setLang, LANGS, HTML_LANG, money, mins, lotsN, UI } from './i18n.js'
 const $ = s => document.querySelector(s), body = $('#body'), wide = () => innerWidth >= 900
-const b = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), bi = ([j, z]) => `<p class="ja" lang="ja">${b(j)}</p><p class="zh">${b(z)}</p>`, plain = s => s.replace(/\*\*/g, '')
-const S = { page: 'home', tab: 'duty', g: null, lot: null, show: null, met: 'avg', par: null, in3: null, first: null, picks: [], mon: {}, ins: {}, knob: {}, part: -1, tool: null, sheet: 1 }
+const b = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), P = a => `<p>${b(L(a))}</p>`, Pt = (k, v) => `<p>${b(t(k, v))}</p>`, plain = s => s.replace(/\*\*/g, ''), H2 = (k, sub) => `<h2>${t(k)}${sub ? `<small>${sub}</small>` : ''}</h2>`
+const S = { page: 'home', tab: 'duty', g: null, lot: null, show: null, met: 'avg', par: null, in3: null, first: null, marks: {}, mon: {}, ins: {}, knob: {}, part: -1, tool: null, th: null, thv: 'sec', all: false, sheet: 1, rl: 'ja', term: null }
 let st
-const HM = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`
-const un = u => UN(S.g.def.proc, u)
-function toast(t, ms = 2200) { const e = $('#toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), ms) }
+const HM = h => `${Math.floor(h + 1e-6)}:${String(Math.floor((h % 1) * 60 + 1e-6)).padStart(2, '0')}`, un = u => L(UN(S.g.def.proc, u)), sgn = (x, d) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
+function toast(s, ms = 2400) { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), ms) }
+const hush = () => $('#toast').classList.remove('on')
 
-// ───── 面板高度 ─────
+// ───── 面板 ─────
 const LV = [0, 0.5, 0.86]
-function sheet(l) { S.sheet = l; const H = innerHeight, nav = 58, px = wide() ? 0 : l === 0 ? 92 : Math.round((H - nav) * LV[l]); $('#sheet').style.height = px + 'px'; const inset = wide() ? 0 : px + nav; st.setInset(l === 2 ? Math.round(H * 0.5) : inset, wide() ? 440 : 0); st.paused = l === 2 && !wide(); $('#joy').style.bottom = inset + 24 + 'px'; setTimeout(draw, 20) }
+function sheet(l) { S.sheet = l; const H = innerHeight, nav = 58, px = wide() ? 0 : l === 0 ? 92 : Math.round((H - nav) * LV[l]); $('#sheet').style.height = px + 'px'; const inset = wide() ? 0 : px + nav; st.setInset(l === 2 ? Math.round(H * 0.5) : inset, wide() ? 440 : 0); st.paused = l === 2 && !wide(); $('#joy').style.bottom = inset + 24 + 'px'; $('#cap').style.bottom = (wide() ? 20 : (l === 2 ? -200 : inset + 10)) + 'px'; setTimeout(draw, 20) }
 { const g = $('#grab'); let y0 = null, h0; g.addEventListener('pointerdown', e => { y0 = e.clientY; h0 = $('#sheet').offsetHeight; g.setPointerCapture(e.pointerId); $('#sheet').style.transition = 'none' }); g.addEventListener('pointermove', e => { if (y0 !== null) $('#sheet').style.height = Math.max(80, Math.min(innerHeight * 0.88, h0 + y0 - e.clientY)) + 'px' })
   const end = e => { if (y0 === null) return; const d = y0 - e.clientY; y0 = null; $('#sheet').style.transition = ''; if (Math.abs(d) < 8) return sheet(S.sheet === 1 ? 2 : 1); const f = $('#sheet').offsetHeight / (innerHeight - 58); sheet(f < 0.3 ? 0 : f < 0.68 ? 1 : 2) }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end) }
 
 // ───── 导航 ─────
-const TABS = { home: [['duty', '当直', '值班'], ['tour', '工場見学', '参观'], ['terms', '用語', '术语'], ['log', '記録', '记录']], game: [['now', '状況', '现状'], ['spc', 'SPC', '管制图'], ['par', 'ログ', '设备记录'], ['inv', '調査', '动手查'], ['end', '結論', '下结论']], done: [['rev', '振り返り', '复盘'], ['spc', 'SPC', '管制图'], ['rep', '報告書', '日语报告']] }
-function tabs() { $('#tabs').innerHTML = TABS[S.page].map(([k, j, z]) => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}" ${k === S.tab ? 'aria-current="page"' : ''}><span lang="ja">${j}</span><small>${z}</small></button>`).join('') }
-function render(keep) { const y = body.scrollTop; tabs(); hud(); body.innerHTML = VIEW[S.page + '.' + S.tab](); body.scrollTop = keep ? y : 0; draw() }
+const TABS = { home: ['duty', 'theory', 'tour', 'terms', 'log'], game: ['now', 'spc', 'par', 'inv', 'end'], done: ['rev', 'spc', 'rep'] }
+const ICON = { duty: 'M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6M10 19a2 2 0 0 0 4 0', theory: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13', tour: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', terms: 'M5 4h14v16H5zM9 9h6M9 13h6', log: 'M5 20V11M12 20V5M19 20v-6', now: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v5M12 16v.5', spc: 'M3 16l5-6 4 4 5-8 4 5M3 20h18', par: 'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4', inv: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15 15l5 5', end: 'M5 12l5 5 9-10', rev: 'M4 12a8 8 0 1 1 3 6M4 19v-5h5', rep: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3' }
+function tabs() { $('#tabs').innerHTML = TABS[S.page].map(k => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}" ${k === S.tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg><span>${t('t_' + k)}</span></button>`).join('') }
+function render(keep) { const y = body.scrollTop; document.documentElement.lang = HTML_LANG[lang()]; document.title = t('title'); $('#grab').setAttribute('aria-label', t('grab')); tabs(); hud(); body.innerHTML = VIEW[S.page + '.' + S.tab](); body.scrollTop = keep ? y : 0; draw() }
+const langSel = () => `<select class="chip" id="lang" aria-label="${t('lang')}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === lang() ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+const back = () => S.page === 'home' && (S.tool || S.th || st.mode === 'walk')
 function hud() {
-  const g = S.g; if (S.page === 'home') $('#hud').innerHTML = S.tool || st.mode === 'walk' ? '<button class="chip" data-a="out">‹ 工場全体<small>回到全景</small></button>' : ''
-  else $('#hud').innerHTML = `<button class="chip" data-a="quit">‹ 終了<small>${S.page === 'done' ? '回主页' : '退出'}</small></button><div class="chip stats"><span>${HM(g.hours)}<small>経過 用时</small></span><span>${Math.round(g.cost)} 万円<small>費用 花费</small></span><span class="${g.risk ? 'r' : ''}">${g.risk} ロット<small>影響増 新增受影响</small></span></div>`
-  $('#tools').innerHTML = S.page === 'home' ? (S.tool || st.mode === 'walk' ? '' : '<button class="chip" data-a="walk">歩く<small>走进去看</small></button>') : `<button class="chip" data-a="io">${st.mode === 'in' ? '外を見る<small>看厂房</small>' : '中を見る<small>看腔体内部</small>'}</button>`
+  const g = S.g
+  if (S.page === 'home') $('#hud').innerHTML = `${back() ? `<button class="chip" data-a="out">‹ ${t(S.th ? 'thIndex' : 'back_all')}</button>` : ''}<span class="sp"></span>${langSel()}`
+  else $('#hud').innerHTML = `<button class="chip" data-a="quit">‹ ${t(S.page === 'done' ? 'home' : 'quit')}</button><div class="chip stats"><span>${HM(g.hours)}<small>${t('elapsed')}</small></span><span>${money(g.cost)}<small>${t('spent')}</small></span><span class="${g.risk ? 'r' : ''}">${lotsN(g.risk)}<small>${t('hurt')}</small></span></div>`
+  $('#tools').innerHTML = S.page === 'home' ? (S.th && canTool(S.th) ? `<div class="sw">${['sec', 'tool'].map(k => `<button data-a="thv" data-v="${k}" class="${S.thv === k ? 'on' : ''}">${t(k === 'sec' ? 'vSec' : 'vTool')}</button>`).join('')}</div>` : back() || S.tab === 'theory' ? '' : `<button class="chip" data-a="walk">${t('walk')}</button>`) : `${langSel()}<button class="chip" data-a="io">${t(st.mode === 'in' ? 'outside' : 'inside')}</button>`
 }
-const STAR = n => '★'.repeat(n) + '☆'.repeat(3 - n)
-const dots = (units, on, a) => `<div class="seg">${units.map((u, i) => `<button data-a="${a}" data-v="${u}" class="${on(u) ? 'on' : ''}" aria-pressed="${!!on(u)}"><i class="s${i}" style="background:${on(u) ? '#fff' : UNIT_COLOR[u]}"></i>${u.length > 1 || +u ? UN(S.g.def.proc, u)[0] : u}</button>`).join('')}</div>`
-const cost = ([m, y]) => `<small>${m} 分 · ${y} 万円</small>`
+const dots = () => { const g = S.g; return `<div class="seg">${g.p.units.map((u, i) => `<button data-a="show" data-v="${u}" class="${S.show.has(u) ? 'on' : ''}" aria-pressed="${S.show.has(u)}"><i class="s${i}" style="background:${S.show.has(u) ? '#fff' : UNIT_COLOR[u]}"></i>${/^[ABC]$/.test(u) ? u : un(u)}</button>`).join('')}</div>` }
+const cost = ([m, y]) => `<small>${mins(m)} · ${money(y)}</small>`, D = id => ALL.find(x => x.id === id), canTool = id => STEPS.some(s => s.id === id)
+const nameOf = k => (PROCTX[k] || VISIT[k] || EXTRA[k]).name, codeOf = k => (PROCTX[k] || VISIT[k] || EXTRA[k]).tool
+const TOUR = ['wet', 'ox', 'cvd', 'litho', 'etch', 'implant', 'rtp', 'cmp', 'pvd', 'metro']
 
 const VIEW = {
-  'home.duty': () => { const B = store.get().best; return `<h1>虚拟晶圆厂 <small>值班工艺工程师（PE）· 架空の工場です</small></h1>${bi(['アラームが鳴ったら、**原因を突き止める**のがあなたの仕事です。調べている間も、ロットは流れ続けます。', '报警一响，**找出原因**就是你的工作。你调查的时候，货还在继续跑。'])}
-    <div class="list">${CASES.map((c, i) => `<button class="row" data-a="start" data-v="${c.id}"><div><strong lang="ja">${i + 1}. ${c.title[0]}</strong><small>${c.title[1]} · ${PROCTX[c.proc].name[1]} <span class="lv" aria-label="难度 ${c.star}">${STAR(c.star)}</span></small></div><span class="g">${B[c.id] ? B[c.id].grade : ''}</span></button>`).join('')}</div>
-    <button class="btn" data-a="random">ランダム当直を始める<small>随机值班：工序、故障、腔体每次都不同</small></button>
-    <h2>進め方 <small>怎么玩</small></h2><div class="box">${[['「**状況**」で話を聞き、怪しい号機は先に**止める**。', '在“现状”里听情况，可疑的腔体先**停掉**。'], ['「**SPC**」でいつから、どの号機がずれたかを見る。', '在 SPC 里看从什么时候、哪个腔体开始偏。'], ['「**ログ**」と「**調査**」で候補を一つずつ消す。', '用设备记录和实验，把候选原因逐个排除。'], ['「**結論**」で原因・号機・影響の始まりを決める。', '最后定下原因、腔体和受影响的第一批。']].map(bi).join('')}</div>
-    <p class="muted">工艺公式来自公开教科书（Deal-Grove、Preston 等）。设备参数、管制界限、费用和故障大小都是为练习设定的虚构值，不代表任何真实工厂。</p>` },
-  'home.tour': () => S.tool ? toolPage(S.tool) : `<h1 lang="ja">工場見学 <small>点开设备看内部，也可以自己改配方</small></h1><div class="list">${[['ox', 'ox1'], ['cvd', 'cvd'], ['litho', 'litho'], ['etch', 'etch'], ['cmp', 'cmp1'], ['metro', 'metro1']].map(([k]) => { const t = PROCTX[k] || VISIT[k]; return `<button class="row" data-a="tool" data-v="${k}"><div><strong lang="ja">${t.name[0]}</strong><small>${t.name[1]} · ${t.tool}${PROCTX[k] ? ' · 可调配方' : ''}</small></div></button>` }).join('')}</div><p class="muted">单指拖动旋转，双指缩放和平移。点“歩く”可以用左下角的摇杆在厂房里走。</p>`,
-  'home.terms': () => `<h1 lang="ja">現場の言葉 <small>${TERMS.length} 个现场常用词</small></h1>${TERMS.map(t => `<div class="term"><strong lang="ja">${t[0]}</strong><span class="muted">${t[1]} · ${t[2]}</span>${bi([t[3], t[4]])}</div>`).join('')}`,
-  'home.log': () => { const m = store.get(), n = m.hist.length, d = CASES.filter(c => m.best[c.id]).length; return `<h1 lang="ja">記録 <small>成绩存在这台设备的浏览器里</small></h1><table><tr><td>完成的固定案例</td><td>${d} / ${CASES.length}</td></tr><tr><td>总值班次数</td><td>${n}</td></tr><tr><td>平均分</td><td>${n ? Math.round(mean(m.hist.map(h => h.total))) : '—'}</td></tr></table>
-    ${n ? `<h2>最近的值班</h2><table>${m.hist.slice(0, 15).map(h => `<tr><td>${h.title}<br><span class="muted">${h.at ? new Date(h.at).toLocaleDateString('zh-CN') : ''}</span></td><td>${h.grade} · ${h.total}</td></tr>`).join('')}</table>` : '<p class="muted">还没有记录。完成一个案例后会显示在这里。</p>'}
-    <h2>备份</h2><p class="muted">手机和电脑的记录不会自动同步。换设备时，先导出，再到另一台导入。导入会替换那台设备上的记录。</p><div class="two"><button class="btn sec" data-a="export">导出记录</button><button class="btn sec" data-a="import">导入记录</button></div><input type="file" id="file" accept="application/json,.json" hidden>` },
-  'game.now': () => { const g = S.g, tx = PROCTX[g.def.proc], al = g.lots[g.L.alarmLot]; return `<h1 lang="ja">${g.def.title[0]} <small>${g.def.title[1]} · ${tx.name[1]} ${tx.tool}</small></h1>
-    ${g.def.brief.map(([who, j, z]) => `<div class="box"><p class="muted" lang="ja">${who}</p>${bi([j, z])}</div>`).join('')}
-    <div class="box warn">${bi([`${al.id}（${un(al.unit)[0]}）：${ALARM[g.L.alarm][0]}`, `${al.id}（${un(al.unit)[1]}）：${ALARM[g.L.alarm][1]}`])}</div>
-    <h2 lang="ja">止める・動かす <small>停机可以防止更多货受影响，每停一台每小时 ${COST.stop} 万円</small></h2>
-    <div class="list">${g.p.units.map(u => { const s = g.L.stopped.has(u); return `<button class="row" data-a="stop" data-v="${u}" aria-pressed="${s}"><div><strong lang="ja">${un(u)[0]}：${s ? '停止中' : '稼働中'}</strong><small>${s ? '已停机，点一下恢复生产' : '正在跑货，点一下停机'}</small></div><span class="g" style="color:${s ? '#6c7a82' : 'var(--ok)'}">${s ? '■' : '▶'}</span></button>` }).join('')}
-    <button class="row" data-a="metro2" aria-pressed="${g.L.metro2}"><div><strong lang="ja">測定機：${g.L.metro2 ? 'METRO-2 に切替中' : 'METRO-1 を使用中'}</strong><small>${g.L.metro2 ? '点一下换回 METRO-1' : `点一下改用 METRO-2（较慢，每小时多花 ${COST.metro2} 万円）`}</small></div></button></div>
-    <h2 lang="ja">保全履歴 <small>保养和作业记录</small></h2>${S.ev ? `<div class="box">${[...g.def.events].sort((a, c) => a.t - c.t).map(e => { const h = g.t0 - e.t; return `<p class="ja" lang="ja">${h.toFixed(1)} 時間前　${e.ja}</p><p class="zh">${h.toFixed(1)} 小时前　${e.zh}</p>` }).join('')}</div>` : '<button class="btn sec" data-a="events">履歴を開く<small>打开记录</small></button>'}
-    <button class="btn sec" data-a="hint">先輩にヒントをもらう<small>向前辈要提示，每次扣 5 分</small></button>${feed(x => x.k === 'hint')}` },
+  'home.duty': () => { const B = store.get().best, R = store.get().read; return `<h1>${t('title')}<small>${t('sub')}</small></h1>${Pt('intro')}${Object.keys(R).length || Object.keys(B).length ? '' : `<p class="note">${t('start0')}</p>`}
+    ${[1, 2, 3].map(lv => `<h2 class="lv${lv}">${t('lv' + lv)}</h2><div class="list">${CASES.map((c, i) => c.star !== lv ? '' : `<button class="row" data-a="start" data-v="${c.id}"><span class="no">${i + 1}</span><div><strong>${L(c.title)}</strong><small>${L(PROCTX[c.proc].name)}</small></div>${B[c.id] ? `<span class="g">${B[c.id].grade}<small>${B[c.id].total}</small></span>` : `<span class="g no0">${t('undone')}</span>`}</button>`).join('')}</div>`).join('')}
+    <button class="btn" data-a="random">${t('random')}<small>${t('random2')}</small></button>
+    ${H2('how')}<ol class="steps">${[1, 2, 3, 4].map(i => `<li>${b(t('how' + i))}</li>`).join('')}</ol><p class="muted">${t('disclaimer')}</p>` },
+  'home.theory': () => S.th ? thPage(D(S.th)) : thIndex(),
+  'home.tour': () => S.tool ? toolPage(S.tool) : `<h1>${t('toolsH')}<small>${t('tools2')}</small></h1><div class="list">${TOUR.map((k, i) => `<button class="row" data-a="tool" data-v="${k}"><span class="no">${i + 1}</span><div><strong>${L(nameOf(k))}</strong><small>${codeOf(k)}</small></div>${PROC[k] ? `<span class="tag">${t('tune')}</span>` : ''}</button>`).join('')}</div><p class="muted">${t('ctl')}</p>`,
+  'home.terms': () => { const i0 = { ja: 0, zh: 2, en: 3 }[lang()]; return `<h1>${t('termsH')}<small>${t('terms2')}</small></h1>${['tq', 'tp'].map(k => `${H2(k)}<div class="terms">${TERMS[k].map((x, i) => { const id = k + i, on = S.term === id; return `<button data-a="term" data-v="${id}" aria-expanded="${on}"><strong>${x[i0]}</strong>${lang() === 'ja' ? `<span class="muted">${x[1]}</span>` : ''}<p>${L(x[4])}</p>${on ? `<dl>${[['ja', 0], ['zh', 2], ['en', 3]].filter(q => q[0] !== lang()).map(([l, n]) => `<dt>${LANGS.find(q => q[0] === l)[1]}</dt><dd lang="${HTML_LANG[l]}">${x[n]}${l === 'ja' ? `（${x[1]}）` : ''}<br><span>${L(x[4], l)}</span></dd>`).join('')}</dl>` : ''}</button>` }).join('')}</div>`).join('')}` },
+  'home.log': () => { const m = store.get(), n = m.hist.length; return `<h1>${t('logH')}<small>${t('log2')}</small></h1><table>${[['l_done', `${CASES.filter(c => m.best[c.id]).length} / ${CASES.length}`], ['l_th', `${ALL.filter(x => m.read[x.id]).length} / ${ALL.length}`], ['l_n', n], ['l_avg', n ? Math.round(mean(m.hist.map(h => h.total))) : '—']].map(r => `<tr><td>${t(r[0])}</td><td>${r[1]}</td></tr>`).join('')}</table>
+    ${n ? `${H2('l_recent')}<table>${m.hist.slice(0, 15).map(h => { const c = CASES.find(x => x.id === h.id); return `<tr><td>${c ? L(c.title) : t('random') + (PROCTX[h.proc] ? ' · ' + L(PROCTX[h.proc].name) : '')}<br><span class="muted">${h.at ? new Date(h.at).toLocaleDateString(HTML_LANG[lang()]) : ''}</span></td><td>${h.grade} · ${h.total}</td></tr>` }).join('')}</table>` : `<p class="muted">${t('l_none')}</p>`}
+    ${H2('backup')}<p class="muted">${t('backup2')}</p><div class="two"><button class="btn sec" data-a="export">${t('exp')}</button><button class="btn sec" data-a="import">${t('imp')}</button></div><input type="file" id="file" accept="application/json,.json" hidden>` },
+  'game.now': () => { const g = S.g, al = g.lots[g.L.alarmLot]; return `<h1>${L(g.def.title)}<small>${L(PROCTX[g.def.proc].name)} · ${PROCTX[g.def.proc].tool}</small></h1>
+    ${g.def.brief.map(q => `<div class="box"><p class="who">${L(q[0])}</p>${P(q.t3)}</div>`).join('')}<div class="box warn"><p><strong>${al.id} · ${un(al.unit)}</strong></p>${P(ALARM[g.L.alarm])}</div>
+    ${H2('stopH', t('stop2', { c: money(COST.stop) }))}<div class="list">${g.p.units.map(u => { const s = g.L.stopped.has(u); return `<button class="row" data-a="stop" data-v="${u}" aria-pressed="${s}"><div><strong>${un(u)}</strong><small>${t(s ? 'tapRun' : 'tapStop')}</small></div><span class="tag ${s ? 'off' : 'ok'}">${t(s ? 'stopped' : 'running')}</span></button>` }).join('')}<button class="row" data-a="metro2" aria-pressed="${g.L.metro2}"><div><strong>${t('meter')}</strong><small>${g.L.metro2 ? t('toM1') : t('toM2', { c: money(COST.metro2) })}</small></div><span class="tag">METRO-${g.L.metro2 ? 2 : 1}</span></button></div>
+    ${H2('hist')}${S.ev ? `<div class="box tl">${[...g.def.events].sort((a, c) => a.t - c.t).map(e => `<div><span>${t('ago', { h: (g.t0 - e.t).toFixed(1) })}</span><p>${L(e.t3)}</p></div>`).join('')}</div>` : `<button class="btn sec" data-a="events">${t('open')}</button>`}
+    <button class="btn sec" data-a="hint">${t('hint')}<small>${t('hint2')}</small></button>${feed(x => x.k === 'hint')}` },
   'game.spc': () => spcPage(), 'done.spc': () => spcPage(),
-  'game.par': () => { const g = S.g, P = PARAM[g.def.proc]; if (S.par) { const p = P[S.par]; return `<button class="link" data-a="par" data-v="">‹ 一覧に戻る　返回列表</button><h1 lang="ja">${p[0]} <small>${p[1]}</small></h1>${dots(g.p.units, u => S.show.has(u), 'show')}<div class="plot"><canvas id="c1"></canvas></div><p class="muted">${p[4] !== undefined ? '灰线是设定值。' : ''}右侧浅灰区是你接班之后。横轴是相对接班时刻的小时数。</p><table>${g.p.units.map(u => { const l = g.lots.filter(x => x.unit === u), a = l.slice(0, 6), z = l.slice(-2); return `<tr><td lang="ja">${un(u)[0]}</td><td>${mean(a.map(x => x.log[S.par])).toFixed(p[3])} → ${mean(z.map(x => x.log[S.par])).toFixed(p[3])} ${p[2]}</td></tr>` }).join('')}</table><p class="muted">左边是最早 6 批的平均，右边是最近 2 批的平均。</p>` }
-    return `<h1 lang="ja">設備ログ <small>点一项看趋势，每项第一次打开花 3 分钟</small></h1><div class="kv" style="display:block">${Object.entries(P).map(([k, p]) => `<button class="par" data-a="par" data-v="${k}"><div lang="ja">${p[0]}<small>${p[1]}${p[4] !== undefined ? `　設定 ${p[4]} ${p[2]}` : ''}</small></div>${g.acts.some(a => a.k === 'view' && a.v === k) ? '<span class="seen">确认过</span>' : ''}<em>›</em></button>`).join('')}</div>` },
-  'game.inv': () => { const g = S.g, P = PARTS[g.def.proc], m = S.mon, i = S.ins, tw = ['', ...Object.keys(g.p.tweak)]; m.unit ||= g.p.units[0]; m.tweak ||= ''; m.tool ||= 1; i.unit ||= g.p.units[0]; i.part ||= Object.keys(P)[0]; const stop = g.L.stopped.has(i.unit)
-    return `<h1 lang="ja">調査 <small>每个动作都花时间和钱，期间没停的腔体继续跑货</small></h1>
-    <button class="btn sec" data-a="std">標準ウェーハを METRO-1 で測る<small>测标准片（已知 ${g.p.target.toFixed(g.p.dec)} nm），检查量测机本身 · ${COST.std[0]} 分 · ${COST.std[1]} 万円</small></button>
-    <h2 lang="ja">モニターウェーハ <small>跑一片监控片，看设备现在的真实状态</small></h2>
-    ${sel('号機', '腔体', 'mon.unit', g.p.units.map(u => [u, un(u)[0]]), m.unit)}${sel('条件', '条件', 'mon.tweak', tw.map(t => [t, TWEAK[t][0] + '　' + TWEAK[t][1]]), m.tweak)}${sel('測定機', '量测机', 'mon.tool', [[1, 'METRO-1'], [2, 'METRO-2']], m.tool)}
-    <button class="btn" data-a="mon">流す<small>开始 · ${COST.mon[0]} 分 · ${COST.mon[1]} 万円</small></button>
-    <h2 lang="ja">部品の点検 <small>停机打开检查，结果最确定，也最花时间</small></h2>
-    ${sel('号機', '腔体', 'ins.unit', g.p.units.map(u => [u, un(u)[0] + (g.L.stopped.has(u) ? '（停止中）' : '')]), i.unit)}${sel('点検項目', '检查项目', 'ins.part', Object.entries(P).map(([k, p]) => [k, `${p[0]}　${p[1]}`]), i.part)}
-    <button class="btn" data-a="insp">${stop ? '点検する' : `${un(i.unit)[0]}を止めて点検する`}<small>${stop ? '检查' : '停机并检查'} · ${P[i.part][2]} 分 · ${P[i.part][3]} 万円</small></button>
-    <h2 lang="ja">調査記録 <small>重测批次请在 SPC 页点选批次</small></h2>${feed(x => x.k !== 'hint') || '<p class="muted">还没有调查结果。</p>'}` },
-  'game.end': () => { const g = S.g; return `<h1 lang="ja">結論 <small>最多选两个原因，大多数案例只有一个</small></h1><div class="list">${CAUSES[g.def.proc].map(c => { const p = S.picks.find(x => x.id === c); return `<div><button class="row" data-a="pick" data-v="${c}" aria-pressed="${!!p}" style="${p ? 'border-color:var(--act);background:#fdf3ee' : ''}"><div><strong lang="ja">${FTX[c].ja}</strong><small>${FTX[c].zh}</small></div><span class="g">${p ? '✓' : ''}</span></button>${p ? `<div class="seg">${[...g.p.units, '*'].map(u => `<button data-a="punit" data-v="${c}|${u}" class="${p.unit === u ? 'on' : ''}">${u === '*' ? '全体<small>全部</small>' : un(u)[0]}</button>`).join('')}</div>` : ''}</div>` }).join('')}</div>
-    <h2 lang="ja">影響が始まったロット <small>从哪一批开始要扣留或重测</small></h2><p class="muted">在 SPC 页点选批次后按“ここから影響”，或在这里直接选。</p><select data-s="first" aria-label="受影响的第一批"><option value="">选择批次</option>${g.lots.map(l => `<option value="${l.i}" ${S.first === l ? 'selected' : ''}>${l.id}　${un(l.unit)[0]}　${l.avg.toFixed(g.p.dec)} nm</option>`).join('')}</select>
-    <button class="btn" data-a="finish" ${S.picks.length && S.picks.every(p => p.unit) && S.first ? '' : 'disabled'}>この結論で対策する<small>${S.picks.length ? S.picks.every(p => p.unit) ? S.first ? '按这个结论处理，不能再改' : '还没选受影响的第一批' : '还没选是哪个腔体' : '还没选原因'}</small></button>` },
-  'done.rev': () => { const g = S.g, D = g.done, R = [['cause', '原因', '原因判断', 40], ['unit', '号機', '找对腔体', 10], ['hold', '拡大防止', '没让更多货受影响', 15], ['scope', '影響範囲', '受影响起点', 15], ['ev', '証拠', '关键证据', 10], ['eff', '時間と費用', '时间和花费', 10], ['hint', 'ヒント', '用提示扣分', 0]]
-    return `<div class="grade"><b>${D.grade}</b><div><strong style="font-size:22px">${D.total} 点</strong><p class="muted">用时 ${HM(D.hours)} · 花费 ${Math.round(D.cost)} 万円 · 新增受影响 ${D.risk} 批</p></div></div>
-    <div class="box ${D.solved ? 'good' : 'warn'}">${bi(D.solved ? ['対策のあと、値は**正常に戻りました**。', '处理之后，数值**恢复正常**了。'] : D.ok.some(Boolean) ? ['原因の**一部だけ**当たりました。残りはまだ直っていません。', '只找对了**一部分**，剩下的问题还在。'] : ['対策のあとも、**ずれは続いています**。', '处理之后，**偏差还在继续**。'])}</div><div class="plot"><h3 lang="ja">対策前後<small>绿线是采取对策的时刻</small></h3><canvas id="c1"></canvas></div>
-    ${D.fs.map((f, i) => `<h2 lang="ja">本当の原因：${FTX[f.id].ja} <small>${FTX[f.id].zh} · ${FAULT[f.id].all ? '所有腔体' : un(f.unit)[1]}${D.ok[i] ? ' · 你判断对了' : ''}</small></h2>${bi(FTX[f.id].why)}<h2 lang="ja">決め手になる証拠 <small>能定位的关键证据</small></h2>${D.evs[i].map(e => `<div class="chk ${e.got ? 'y' : 'n'}"><i>${e.got ? '✓' : '–'}</i><div>${bi([e.ja, e.zh])}</div></div>`).join('')}<p class="muted">✓ 你查过；– 这次没有查。</p><h2 lang="ja">対策と再発防止 <small>处理和预防</small></h2>${bi(FTX[f.id].fix)}${bi(FTX[f.id].prev)}`).join('')}
-    <h2 lang="ja">採点 <small>评分明细</small></h2><table>${R.filter(r => r[3] || D.S.hint).map(r => `<tr><td><span lang="ja">${r[1]}</span> <span class="muted">${r[2]}${r[0] === 'scope' ? `（正解 ${D.first.id}，你选 ${D.firstLot ? D.firstLot.id : '—'}）` : ''}</span></td><td>${D.S[r[0]]}${r[3] ? ' / ' + r[3] : ''}</td></tr>`).join('')}</table>
-    <button class="btn" data-a="tab" data-v="rep">日本語の報告書を書く<small>用日语写异常报告</small></button><button class="btn sec" data-a="again">もう一度やる<small>重做这一题</small></button>` },
-  'done.rep': () => { const g = S.g, v = S.rep, sm = sample(g); return `<h1 lang="ja">異常報告書 <small>先自己写，再看参考例</small></h1>${SEC.map((s, i) => `<label class="f" for="r${i}" lang="ja">${s[0]}<small>${s[1]}</small></label><textarea id="r${i}" data-r="${i}" lang="ja" placeholder="日语">${esc(v[i] || '')}</textarea><div class="seg">${PHRASE[i].map((p, k) => `<button data-a="phr" data-v="${i}|${k}"><span lang="ja">${p[0]}</span><small>${p[1]}</small></button>`).join('')}</div>${S.sm.has(i) ? `<div class="box">${sm[i][0].split('\n').map(x => `<p class="ja" lang="ja">${x}</p>`).join('')}${sm[i][1].split('\n').map(x => `<p class="zh">${x}</p>`).join('')}</div>` : `<button class="link" data-a="smp" data-v="${i}">看参考例</button>`}`).join('')}
-    <button class="btn" data-a="copy">報告書をコピー<small>复制全文，可以发给 Claude 或老师修改</small></button><p class="muted">参考例用的是这次案例的真实数字。这里不会自动批改你的日语。内容会存在本机。</p>` }
+  'game.par': () => { const g = S.g, Q = PARAM[g.def.proc]; if (S.par) { const p = Q[S.par]; return `<button class="link" data-a="par" data-v="">‹ ${t('backList')}</button><h1>${L(p)}</h1>${dots()}<div class="plot"><canvas id="c1"></canvas></div><p class="muted">${p[4] !== undefined ? t('setline') : ''}${t('axis')}</p><table class="cmp"><tr><th></th><th>${t('early')}</th><th>${t('late')}</th><th>${t('chg')}</th></tr>${g.p.units.map(u => { const l = g.lots.filter(x => x.unit === u), a = mean(l.slice(0, 6).map(x => x.log[S.par])), z = mean(l.slice(-2).map(x => x.log[S.par])); return `<tr><td>${un(u)}</td><td>${a.toFixed(p[3])}</td><td>${z.toFixed(p[3])}</td><td>${sgn(z - a, p[3])}</td></tr>` }).join('')}</table><p class="muted">${p[2]}</p>` }
+    return `<h1>${t('t_par')}<small>${t('par2')}</small></h1><div class="pars">${Object.entries(Q).map(([k, p]) => `<button class="par" data-a="par" data-v="${k}"><div>${L(p)}${p[4] !== undefined ? `<small>${t('setv')} ${p[4]} ${p[2]}</small>` : ''}</div>${g.acts.some(a => a.k === 'view' && a.v === k) ? `<span class="seen">${t('seen')}</span>` : ''}<em>›</em></button>`).join('')}</div>` },
+  'game.inv': () => { const g = S.g, Q = PARTS[g.def.proc], m = S.mon, i = S.ins, tw = ['', ...Object.keys(g.p.tweak)]; m.unit ||= g.p.units[0]; m.tweak ||= ''; m.tool ||= 1; i.unit ||= g.p.units[0]; i.part ||= Object.keys(Q)[0]
+    return `<h1>${t('t_inv')}<small>${t('inv2')}</small></h1><div class="card"><h3>${t('stdH')}</h3><p class="muted">${t('std2')}</p><button class="btn sec" data-a="std">${t('doMeas')}${cost(COST.std)}</button></div>
+    <div class="card"><h3>${t('monH')}</h3><p class="muted">${t('mon2')}</p>${sel('unit', 'mon.unit', g.p.units.map(u => [u, un(u)]), m.unit)}${sel('cond', 'mon.tweak', tw.map(q => [q, L(TWEAK[q])]), m.tweak)}${sel('meterS', 'mon.tool', [[1, 'METRO-1'], [2, 'METRO-2']], m.tool)}<button class="btn sec" data-a="mon">${t('run')}${cost(COST.mon)}</button></div>
+    <div class="card"><h3>${t('insH')}</h3><p class="muted">${t('ins2')}</p>${sel('unit', 'ins.unit', g.p.units.map(u => [u, un(u)]), i.unit)}${sel('item', 'ins.part', Object.entries(Q).map(([k, p]) => [k, L(p)]), i.part)}<button class="btn sec" data-a="insp">${t(g.L.stopped.has(i.unit) ? 'insp' : 'inspStop')}${cost([Q[i.part][2], Q[i.part][3]])}</button></div>
+    ${H2('results')}${feed(x => x.k !== 'hint') || `<p class="muted">${t('nores')}</p>`}` },
+  'game.end': () => { const g = S.g, pk = picks(), need = !pk.length ? 'need1' : pk.some(p => !p.unit) ? 'need2' : !S.first ? 'need3' : ''; return `<h1>${t('t_end')}<small>${t('end2')}</small></h1><div class="list">${CAUSES[g.def.proc].map(c => { const m = S.marks[c]; return `<div class="sus ${m ? (m.no ? 'out' : 'yes') : ''}"><strong>${L(FTX[c].n)}</strong><div class="act"><button data-a="mark" data-v="${c}|no" aria-pressed="${!!(m && m.no)}">${t('notIt')}</button><button data-a="mark" data-v="${c}|yes" aria-pressed="${!!(m && !m.no)}">${t('isIt')}</button></div>${m && !m.no ? `<div class="seg">${[...g.p.units, '*'].map(u => `<button data-a="punit" data-v="${c}|${u}" class="${m.unit === u ? 'on' : ''}">${u === '*' ? t('whole') : un(u)}</button>`).join('')}</div>` : ''}</div>` }).join('')}</div>
+    ${H2('firstH', t('first2'))}<select data-s="first" aria-label="${t('firstH')}"><option value="">${t('choose')}</option>${g.lots.map(l => `<option value="${l.i}" ${S.first === l ? 'selected' : ''}>${l.id} · ${un(l.unit)} · ${l.avg.toFixed(g.p.dec)} nm</option>`).join('')}</select>
+    <button class="btn" data-a="finish" ${need ? 'disabled' : ''}>${t('go')}<small>${t(need || 'final')}</small></button>` },
+  'done.rev': () => { const g = S.g, d = g.done, M = { cause: 40, unit: 10, hold: 15, scope: 15, ev: 10, eff: 10 }
+    return `<div class="grade"><b>${d.grade}</b><div><strong>${d.total} ${t('pts')}</strong><p class="muted">${t('elapsed')} ${HM(d.hours)} · ${t('spent')} ${money(d.cost)} · ${t('hurt')} ${lotsN(d.risk)}</p></div></div><div class="box ${d.solved ? 'good' : 'warn'}">${Pt(d.solved ? 'fixed' : d.ok.some(Boolean) ? 'half' : 'miss')}</div>${H2('ba', t('ba2'))}<div class="plot"><canvas id="c1"></canvas></div>
+    ${d.fs.map((f, i) => `<h2>${t('trueC')}<small>${FAULT[f.id].all ? t('whole') : un(f.unit)}${d.ok[i] ? ' · ' + t('youOk') : ''}</small></h2><p class="lead">${L(FTX[f.id].n)}</p>${P(FTX[f.id].why)}${H2('evH')}${d.evs[i].map(e => `<div class="chk ${e.got ? 'y' : 'n'}"><i>${e.got ? '✓' : '–'}</i><p>${L(e.t3)}</p></div>`).join('')}<p class="muted">${t('ev2')}</p>${H2('fixH')}${P(FTX[f.id].fix)}${H2('prevH')}${P(FTX[f.id].prev)}`).join('')}
+    ${H2('scoreH')}<table>${Object.keys(M).map(k => `<tr><td>${L(UI.sc[k])}${k === 'scope' ? `<br><span class="muted">${t('scopeN', { a: d.first.id, b: d.firstLot ? d.firstLot.id : '—' })}</span>` : ''}</td><td>${d.S[k]} / ${M[k]}</td></tr>`).join('')}${d.S.hint ? `<tr><td>${L(UI.sc.hint)}</td><td>${d.S.hint}</td></tr>` : ''}</table>
+    <button class="btn" data-a="tab" data-v="rep">${t('toRep')}</button><button class="btn sec" data-a="again">${t('again')}</button>${thLink(TH_OF[g.def.proc])}` },
+  'done.rep': () => { const g = S.g, v = S.rep, sm = sample(g, S.rl), hl = HTML_LANG[S.rl]; return `<h1>${t('repH')}<small>${t('rep2')}</small></h1><label class="f">${t('repL')}<select data-s="rl">${LANGS.map(([k, n]) => `<option value="${k}" ${k === S.rl ? 'selected' : ''}>${n}</option>`).join('')}</select></label>${SEC.map((s, i) => `<label class="f" for="r${i}">${L(s)}</label><textarea id="r${i}" data-r="${i}" lang="${hl}">${esc(v[i] || '')}</textarea><details ${S.po.has(i) ? 'open' : ''} data-i="${i}"><summary>${t('phr')}</summary><div class="seg col" lang="${hl}">${PHRASE[i].map((p, k) => `<button data-a="phr" data-v="${i}|${k}">${L(p, S.rl)}</button>`).join('')}</div></details><button class="link" data-a="smp" data-v="${i}">${t(S.sm.has(i) ? 'hideS' : 'smp')}</button>${S.sm.has(i) ? `<div class="box" lang="${hl}">${sm[i].split('\n').map(x => `<p>${x}</p>`).join('')}</div>` : ''}`).join('')}<button class="btn" data-a="copy">${t('copy')}</button><p class="muted">${t('rep3')}</p>` }
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-const sel = (j, z, k, o, v) => `<label class="f" lang="ja">${j}<small>${z}</small><select data-s="${k}">${o.map(([a, t]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
+const sel = (k, s, o, v) => `<label class="f">${t(k)}<select data-s="${s}">${o.map(([a, n]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+const picks = () => Object.entries(S.marks).filter(([, m]) => !m.no).map(([id, m]) => ({ id, unit: m.unit }))
+const thLink = id => `<button class="btn sec" data-a="th" data-v="${id}">${t('toTheory')}<small>${L(D(id).n)}</small></button>`
+
+// ───── 理论 ─────
+function thIndex() {
+  const R = store.get().read, li = (x, i) => `<button class="row" data-a="th" data-v="${x.id}">${i === null ? '' : `<span class="no">${i + 1}</span>`}<div><strong>${L(x.n)}</strong><small>${L(x.one)}</small></div>${R[x.id] ? `<span class="seen">${t('read')}</span>` : ''}</button>`
+  return `<h1>${t('thH')}<small>${t('th2')}</small></h1><button class="btn sec" data-a="playAll">${t(S.all ? 'stopAll' : 'playAll')}</button><div class="list flow">${STEPS.map(li).join('')}</div><h2>${t('thQ')}<small>${t('thQ2')}</small></h2><div class="list">${QUALITY.map(x => li(x, null)).join('')}</div>`
+}
+function thPage(x) {
+  const i = ALL.indexOf(x), si = STEPS.indexOf(x), nx = ALL[i + 1], pv = ALL[i - 1], kase = x.case && CASES.find(c => c.id === x.case)
+  return `<h1>${si >= 0 ? `<span class="step">${si + 1} / ${STEPS.length}</span>` : ''}${L(x.n)}<small>${L(x.one)}</small></h1>${x.sec ? `<button class="link" data-a="replay">${t('replay')}</button>` : ''}
+  ${H2('s_what')}${P(x.what)}${H2('s_why')}${P(x.why)}${H2('s_how')}<ol class="steps">${x.how.map(h => `<li>${b(L(h))}</li>`).join('')}</ol>${x.law ? `${H2('s_law')}<div class="law">${x.law[0]}<small>${L(x.law[1])}</small></div>` : ''}
+  ${H2('s_knob')}<dl class="kn2">${x.knob.map(k => `<dt>${L(k[0])}</dt><dd>${L(k[1])}</dd>`).join('')}</dl>${H2('s_ng')}<ul class="ng">${x.ng.map(n => `<li>${L(n)}</li>`).join('')}</ul>${x.meas ? `${H2('s_meas')}${P(x.meas)}` : ''}
+  ${H2('s_pe')}<div class="box good">${P(x.pe)}</div>${H2('s_q')}<div class="box"><p>${L(x.q)}</p><details><summary>${t('answer')}</summary><p>${L(x.a)}</p></details></div>
+  ${x.tool ? `<button class="btn sec" data-a="tool" data-v="${x.tool}">${t('toTool')}<small>${L(nameOf(x.tool))}</small></button>` : ''}${kase ? `<button class="btn sec" data-a="start" data-v="${kase.id}">${t('doCase')}<small>${L(kase.title)}</small></button>` : ''}
+  <div class="two">${pv ? `<button class="btn sec" data-a="th" data-v="${pv.id}">‹ ${t('prev')}<small>${L(pv.n)}</small></button>` : '<span></span>'}${nx ? `<button class="btn" data-a="th" data-v="${nx.id}">${t('next')} ›<small>${L(nx.n)}</small></button>` : ''}</div>${x.sec ? `<p class="muted">${t('secNote')}</p>` : ''}`
+}
+const cap = s => { const e = $('#cap'); e.textContent = s || ''; e.hidden = !s }
+function secPins() { const o = st.ins.section; if (o && st.cur === o && st.mode === 'in') st.setPins(o.pins.map(p => ({ p: p.p, t: L(LAYER[p.key]), cls: 'lbl' }))) }
+const CAPS = {}; for (const x of STEPS) for (const [s, c] of x.sec) CAPS[x.id + s] = c
+function showSec(x, states) { const o = st.inside('section'); o.onState = s => { S.capK = x.id + s; cap(L(CAPS[S.capK])); secPins() }; o.play(states || x.sec.map(q => q[0])); if (x.sec.length === 1) o.fx = 'none' }
+function thView() { // 理论页上方的 3D
+  const x = D(S.th); cap(''); if (x.sec && S.thv === 'sec') showSec(x)
+  else if (x.sec || PROC[x.view]) { const o = st.inside(x.tool || x.view); S.part = -1; toolPins(o); if (PROC[o.id]) { o.set(PROC[o.id].base()); flat3(o.id) } } else { st.home(); pinsWorld() }
+}
+const flat3 = k => { const q = PROC[k], s = q.base(); show3(k, (q.batch ? [0, 1, 2] : [1]).map(n => SITES.map(([r, a]) => q.value(s, r, a, n))), q.target * 0.1) }
+function playAll() { // 11 步连续播放
+  S.all = true; const o = st.inside('section'); const seq = []; for (const x of STEPS.slice(0, -1)) x.sec.forEach(([s], i) => { if (i || x === STEPS[0]) seq.push([x, s]) })
+  const put = ([x, s]) => { S.capK = x.id + s; cap(`${L(x.n)} · ${L(CAPS[S.capK])}`); secPins() }; let n = 0; o.onState = () => { put(seq[Math.min(n++, seq.length - 1)]) }; o.play(seq.map(q => q[1]), 2.5); o.queue.at(-1).cb = () => { S.all = false; if (S.tab === 'theory' && !S.th) render(true) }
+}
+
+// ───── 设备 ─────
 function toolPage(k) {
-  const t = PROCTX[k] || VISIT[k], o = st.cur, P = PROC[k]
-  return `<h1 lang="ja">${t.name[0]} <small>${t.name[1]} · ${t.tool}</small></h1>${bi(t.about)}<div class="law">${t.law[0]}<small>${t.law[1]}</small></div>${bi(t.rule)}
-  <h2 lang="ja">部品 <small>点编号看说明，画面里的编号也能点</small></h2><div class="parts">${o.pins.map((p, i) => `<button data-a="part" data-v="${i}" class="${S.part === i ? 'on' : ''}"><i>${i + 1}</i><span lang="ja">${p[1]}　<small>${p[2]}</small></span></button>${S.part === i ? `<div style="padding:2px 14px 10px 48px;background:#fdf3ee;border-bottom:1px solid var(--line)">${bi([p[3], p[4]])}</div>` : ''}`).join('')}</div>
-  ${P ? `<h2 lang="ja">レシピを変えてみる <small>改配方，上面的晶圆会跟着变</small></h2><div class="box" id="kres"></div>${Object.entries(P.knobs).map(([q, [lo, hi, sp, u]]) => `<div class="kn"><span lang="ja">${KNOB[q][0]} <span class="muted">${KNOB[q][1]}</span></span><b id="kv-${q}"></b></div><input type="range" data-k="${q}" min="${lo}" max="${hi}" step="${sp}" value="${knobVal(k, q)}" aria-label="${KNOB[q][1]}">`).join('')}<button class="btn sec" data-a="kreset">標準に戻す<small>恢复标准配方</small></button>` : ''}`
+  const x = PROCTX[k] || VISIT[k], th = D(TH_OF[k]), o = st.cur, q = PROC[k]
+  return `<h1>${L(nameOf(k))}<small>${codeOf(k)}</small></h1>${P(x ? x.about : th.what)}${x ? `<div class="law">${x.law[0]}<small>${L(x.lawNote)}</small></div>${P(x.rule)}` : P(th.why)}
+  ${H2('parts', t('parts2'))}<div class="parts">${o.pins.map((p, i) => `<button data-a="part" data-v="${i}" class="${S.part === i ? 'on' : ''}" aria-expanded="${S.part === i}"><i>${i + 1}</i><span>${L(p.n)}</span></button>${S.part === i ? `<div class="pd">${P(p.d)}</div>` : ''}`).join('')}</div>
+  ${q ? `${H2('recipe', t('recipe2'))}<div class="box" id="kres"></div>${Object.entries(q.knobs).map(([n, [lo, hi, sp]]) => `<div class="kn"><span>${L(KNOB[n])}</span><b id="kv-${n}"></b></div><input type="range" data-k="${n}" min="${lo}" max="${hi}" step="${sp}" value="${knobVal(k, n)}" aria-label="${L(KNOB[n])}">`).join('')}<button class="btn sec" data-a="kreset">${t('reset')}</button>` : ''}${thLink(TH_OF[k])}`
 }
-const kbase = (k, q) => { const s = PROC[k].base(); return q === 'T' ? 0 : s[q] }
-const knobVal = (k, q) => (S.knob[k] || {})[q] ?? kbase(k, q)
+const knobVal = (k, q) => (S.knob[k] || {})[q] ?? (q === 'T' ? 0 : PROC[k].base()[q])
 function applyKnob(k) {
-  const P = PROC[k], s = P.base(); for (const q in P.knobs) { const v = +knobVal(k, q); if (q === 'T') { for (const n of k === 'ox' ? ['Tt', 'Tc', 'Tb'] : ['Tin', 'Tout']) s[n] += v } else s[q] = v; const e = $('#kv-' + q); if (e) e.textContent = (q === 'T' && v > 0 ? '+' : '') + (q === 'ring' ? Math.round(v * 100) + ' %' : `${+v.toFixed(2)} ${P.knobs[q][3]}`) }
-  const maps = (P.batch ? [0, 1, 2] : [1]).map(n => SITES.map(([r, t]) => P.value(s, r, t, n))); st.cur.set(s); show3(k, maps, P.target * 0.1); const a = maps.flat(), av = mean(a), d = (av / P.target - 1) * 100, e = $('#kres')
-  if (e) e.innerHTML = `<div class="lotc"><div style="flex:1"><span class="muted" lang="ja">${PROCTX[k].metric[0]}</span><div class="big">${av.toFixed(P.dec)} <small>nm</small></div></div><div style="flex:1"><span class="muted">与目标相差</span><div class="big">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} <small>%</small></div></div><div style="flex:1"><span class="muted" lang="ja">面内均一性</span><div class="big">${unif(maps[P.batch ? 1 : 0]).toFixed(2)} <small>%</small></div></div></div>`
+  const q = PROC[k], s = q.base(); for (const n in q.knobs) { const v = +knobVal(k, n); if (n === 'T') { for (const m of k === 'ox' ? ['Tt', 'Tc', 'Tb'] : ['Tin', 'Tout']) s[m] += v } else s[n] = v; const e = $('#kv-' + n); if (e) e.textContent = (n === 'T' && v > 0 ? '+' : '') + (n === 'ring' ? Math.round(v * 100) + ' %' : `${+v.toFixed(2)} ${q.knobs[n][3]}`) }
+  const maps = (q.batch ? [0, 1, 2] : [1]).map(n => SITES.map(([r, a]) => q.value(s, r, a, n))); st.cur.set(s); show3(k, maps, q.target * 0.1); const av = mean(maps.flat()), e = $('#kres')
+  if (e) e.innerHTML = `<div class="tri"><div><span>${L(PROCTX[k].metric)}</span><strong>${av.toFixed(q.dec)}<small>nm</small></strong></div><div><span>${t('off')}</span><strong>${sgn((av / q.target - 1) * 100, 1)}<small>%</small></strong></div><div><span>${t('unif')}</span><strong>${unif(maps[q.batch ? 1 : 0]).toFixed(2)}<small>%</small></strong></div></div>`
 }
-function show3(k, maps, range) { // 把膜厚画到 3D 晶圆上
-  const o = st.cur, T = PROC[k].target; if (!o || o.id !== k) return
-  if (o.setSlots) { const m = [...maps].reverse().map(mean); o.setSlots(u => { const x = u * 2, i = Math.min(1, Math.floor(x)); return ramp((m[i] * (1 - x + i) + m[i + 1] * (x - i) - T) / range) }) } else if (o.wafer) { const f = siteInterp(maps[0]); o.wafer.set((r, t) => (f(r, t) - T) / range) }
-}
+function show3(k, maps, range) { const o = st.cur, T = PROC[k].target; if (!o || o.id !== k) return; if (o.setSlots) { const m = [...maps].reverse().map(mean); o.setSlots(u => { const x = u * 2, i = Math.min(1, Math.floor(x)); return ramp((m[i] * (1 - x + i) + m[i + 1] * (x - i) - T) / range) }) } else if (o.wafer) { const f = siteInterp(maps[0]); o.wafer.set((r, a) => (f(r, a) - T) / range) } }
 const rng3 = g => g.lim.s * 6
+
 function spcPage() {
-  const g = S.g, l = S.lot, D = g.done, live = !D
-  return `<h1 lang="ja">SPC チャート <small>点图上的点，选中那一批</small></h1><div class="seg"><button data-a="met" data-v="avg" class="${S.met === 'avg' ? 'on' : ''}">平均${PROCTX[g.def.proc].metric[0]}<small>平均值</small></button><button data-a="met" data-v="u" class="${S.met === 'u' ? 'on' : ''}">${g.p.batch ? '上中下の差' : '面内均一性'}<small>${g.p.batch ? '炉内上中下差' : '面内均匀性'}</small></button></div>${dots(g.p.units, u => S.show.has(u), 'show')}<div class="plot"><canvas id="c1"></canvas></div><p class="muted">红圈是报警点，黑圈是选中的批次${D ? '' : '，空心点是用 METRO-2 测的'}。浅灰区是你接班之后。</p>
-  <div class="box"><div class="lotc">${g.p.batch ? '' : '<canvas id="wm"></canvas>'}<div><span class="muted" lang="ja">${l.id} · ${un(l.unit)[0]} · METRO-${l.tool}</span><div class="big">${l.avg.toFixed(g.p.dec)} <small>nm</small></div><span class="muted">${g.p.batch ? '上中下差' : '均匀性'} ±${l.u.toFixed(2)} %</span></div></div>${g.p.batch ? `<div class="maps">${['上段', '中段', '下段'].map((n, i) => `<figure><canvas id="wm${i}"></canvas><figcaption lang="ja">${n} ${mean(l.meas[i]).toFixed(2)}</figcaption></figure>`).join('')}</div>` : ''}<div class="bar"></div><div class="scale"><span>${(g.p.target - rng3(g)).toFixed(g.p.dec)}</span><span>目标 ${g.p.target}</span><span>${(g.p.target + rng3(g)).toFixed(g.p.dec)} nm</span></div></div>
-  ${live ? `<div class="two"><button class="btn sec" data-a="re" data-v="1">METRO-1 で再測定<small>重测 · ${COST.re[0]} 分 · ${COST.re[1]} 万円</small></button><button class="btn sec" data-a="re" data-v="2">METRO-2 で測る<small>换机测 · ${COST.m2[0]} 分 · ${COST.m2[1]} 万円</small></button></div><button class="btn ${S.first === l ? 'sec' : ''}" data-a="first">${S.first === l ? `${l.id} を影響の始まりに設定済み` : 'ここから影響'}<small>${S.first === l ? '已设为受影响的第一批' : '把这一批设为受影响的第一批'}</small></button>${feed(x => ['re', 'm2'].includes(x.k))}` : ''}`
+  const g = S.g, l = S.lot, live = !g.done, ps = UI.pos
+  return `<h1>${t('t_spc')}<small>${t('spc2')}</small></h1><div class="seg">${['avg', 'u'].map(k => `<button data-a="met" data-v="${k}" class="${S.met === k ? 'on' : ''}">${t(k === 'avg' ? 'meanV' : g.p.batch ? 'tcb' : 'unif')}</button>`).join('')}</div>${dots()}<div class="plot"><canvas id="c1"></canvas></div><p class="muted">${t('legend')}${live ? t('legend2') : ''}</p>
+  <div class="box"><div class="lotc">${g.p.batch ? '' : '<canvas id="wm"></canvas>'}<div><span class="muted">${l.id} · ${un(l.unit)} · METRO-${l.tool}</span><div class="big">${l.avg.toFixed(g.p.dec)}<small>nm</small></div><span class="muted">${t(g.p.batch ? 'tcb' : 'unif')} ±${l.u.toFixed(2)} %</span></div></div>${g.p.batch ? `<div class="maps">${ps.map((n, i) => `<figure><canvas id="wm${i}"></canvas><figcaption>${L(n)} ${mean(l.meas[i]).toFixed(2)}</figcaption></figure>`).join('')}</div>` : ''}<div class="bar"></div><div class="scale"><span>${(g.p.target - rng3(g)).toFixed(g.p.dec)}</span><span>${t('target')} ${g.p.target}</span><span>${(g.p.target + rng3(g)).toFixed(g.p.dec)} nm</span></div></div>
+  ${live ? `<div class="two"><button class="btn sec" data-a="re" data-v="1">${t('re1')}${cost(COST.re)}</button><button class="btn sec" data-a="re" data-v="2">${t('re2')}${cost(COST.m2)}</button></div><button class="btn ${S.first === l ? 'sec' : ''}" data-a="first">${t(S.first === l ? 'isFirst' : 'setFirst')}</button>${feed(x => ['re', 'm2'].includes(x.k))}` : ''}`
 }
 function feed(f) {
-  const g = S.g, d = g.p.dec, it = g.feed.filter(f); if (!it.length) return ''; const side = a => a && (a.nl.length ? `<p class="muted">这段时间又跑了 ${a.nl.length} 批。</p>` : '')
-  return `<div class="feed">${it.map(x => { const hd = (j, z) => `<div class="hd"><span lang="ja">${j}　${z}</span><span>${HM(x.h)}</span></div>`; if (x.k === 'hint') return `<div class="box">${hd('先輩 PE・岡田', '提示')}${bi(x.t)}</div>`
-    if (x.k === 're' || x.k === 'm2') { const df = x.avg - x.was; return `<div class="box">${hd(`${x.lot.id} を METRO-${x.k === 'm2' ? 2 : 1} で測定`, '重测')}${bi([`前回 ${x.was.toFixed(d)} → 今回 **${x.avg.toFixed(d)} nm**（差 ${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(d === 2 ? 2 : 1)}）`, `上次 ${x.was.toFixed(d)}，这次 **${x.avg.toFixed(d)} nm**`])}${side(x.a)}</div>` }
-    if (x.k === 'std') { const df = (x.avg / x.ref - 1) * 100; return `<div class="box">${hd('標準ウェーハ', '标准片 · METRO-1')}${bi([`基準 ${x.ref.toFixed(d)} nm に対して、測定値は **${x.avg.toFixed(d)} nm**（${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(2)} %）`, `基准值 ${x.ref.toFixed(d)} nm，测得 **${x.avg.toFixed(d)} nm**`])}<p class="muted">METRO-1 的重复性约 ±0.1 %。</p>${side(x.a)}</div>` }
-    if (x.k === 'mon') { const df = (x.avg / x.ex - 1) * 100; return `<div class="box">${hd(`モニター：${un(x.unit)[0]}・${TWEAK[x.tweak][0]}・METRO-${x.tool}`, '')}${bi([`測定 **${x.avg.toFixed(d)} nm**、正常なら ${x.ex.toFixed(d)} nm（差 ${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)} %）`, `测得 **${x.avg.toFixed(d)} nm**，正常时应为 ${x.ex.toFixed(d)} nm；均匀性 ±${x.u.toFixed(2)} %`])}${side(x.a)}</div>` }
-    const p = PARTS[g.def.proc][x.part]; return `<div class="box ${x.find ? 'warn' : ''}">${hd(`${un(x.unit)[0]}：${p[0]}`, '')}${bi(x.find || ['**異常なし**。', '**没有异常**。'])}${side(x.a)}</div>` }).join('')}</div>`
+  const g = S.g, d = g.p.dec, it = g.feed.filter(f); if (!it.length) return ''
+  return `<div class="feed">${it.map(x => { const bx = (h, p, c = '') => `<div class="box ${c}"><div class="hd"><span>${h}</span><span>${HM(x.h)}</span></div>${p}${x.a && x.a.nl.length ? `<p class="muted">${t('ran', { n: x.a.nl.length })}</p>` : ''}</div>`
+    if (x.k === 'hint') return bx(t('hintH'), P(x.t)); if (x.k === 're' || x.k === 'm2') return bx(t('r_re', { l: x.lot.id }) + ` · METRO-${x.k === 'm2' ? 2 : 1}`, Pt('r_re2', { a: x.was.toFixed(d), b: x.avg.toFixed(d), d: sgn(x.avg - x.was, d) }))
+    if (x.k === 'std') return bx(`${t('stdH')} · METRO-1`, Pt('r_std', { a: x.ref.toFixed(d), b: x.avg.toFixed(d), d: sgn((x.avg / x.ref - 1) * 100, 2) })); if (x.k === 'mon') return bx(`${t('monH')} · ${un(x.unit)} · ${L(TWEAK[x.tweak])} · METRO-${x.tool}`, Pt('r_mon', { a: x.ex.toFixed(d), b: x.avg.toFixed(d), d: sgn((x.avg / x.ex - 1) * 100, 1), u: x.u.toFixed(2) }))
+    return bx(`${un(x.unit)} · ${L(PARTS[g.def.proc][x.part])}`, x.find ? P(x.find) : Pt('r_ok'), x.find ? 'warn' : '') }).join('')}</div>`
 }
 
 // ───── 画图和 3D 同步 ─────
 function draw() {
-  const g = S.g, c = $('#c1')
-  if (S.page === 'home' && S.tool && PROC[S.tool] && st.mode === 'in') applyKnob(S.tool)
-  if (!g) return
+  const g = S.g, c = $('#c1'); if (S.page === 'home' && S.tab === 'tour' && S.tool && PROC[S.tool] && st.mode === 'in') applyKnob(S.tool); if (!g) return
   const q = { lots: g.lots, units: g.p.units, t0: g.t0, first: S.first, fixAt: g.done && g.done.fixAt }
-  if (c && S.tab === 'par') { const p = PARAM[g.def.proc][S.par]; trend(c, { ...q, first: null, get: l => l.log[S.par], show: S.show, h: 230, lines: p[4] !== undefined ? [{ v: p[4], c: '#8d99a1', soft: false }] : [], minSpan: (p[4] || Math.abs(mean(g.lots.map(l => l.log[S.par])))) * 0.004 }) }
-  else if (c) { const a = S.met === 'avg' || S.tab === 'rev', L = g.lim, main = g.done && S.tab === 'rev' && g.done.fs.every(f => ['fring', 'retainer', 'shower', 'tcb'].includes(f.id)); const u = main || !a; trend(c, { ...q, get: l => u ? l.u : l.avg, show: S.tab === 'rev' ? null : S.show, h: S.tab === 'rev' ? 190 : 230, sel: S.tab === 'spc' ? S.lot : null, bad: l => { const k = g.bad(l); return u ? k === 'u' : k && k !== 'u' }, lines: u ? [{ v: L.ucl2, c: '#c93326', dash: [5, 4], t: '上限' }] : [{ v: L.ucl, c: '#c93326', dash: [5, 4], t: '上限 UCL' }, { v: L.lcl, c: '#c93326', dash: [5, 4], t: '下限 LCL', low: 1 }, { v: L.cl, c: '#8d99a1' }], tap: S.tab === 'spc' ? l => { S.lot = l; g.act({ k: 'map' }); sync(); render(true) } : null }) }
+  if (c && S.tab === 'par') { const p = PARAM[g.def.proc][S.par]; trend(c, { ...q, first: null, get: l => l.log[S.par], show: S.show, h: 230, lines: p[4] !== undefined ? [{ v: p[4], c: '#8d99a1' }] : [], minSpan: (p[4] || Math.abs(mean(g.lots.map(l => l.log[S.par])))) * 0.004 }) }
+  else if (c) { const rv = S.tab === 'rev', lm = g.lim, u = rv ? g.done.fs.every(f => ['fring', 'retainer', 'shower', 'tcb'].includes(f.id)) : S.met !== 'avg'; trend(c, { ...q, get: l => u ? l.u : l.avg, show: rv ? null : S.show, h: rv ? 190 : 230, sel: rv ? null : S.lot, bad: l => { const k = g.bad(l); return u ? k === 'u' : k && k !== 'u' }, lines: u ? [{ v: lm.ucl2, c: '#c93326', dash: [5, 4], t: t('ucl') }] : [{ v: lm.ucl, c: '#c93326', dash: [5, 4], t: t('ucl') }, { v: lm.lcl, c: '#c93326', dash: [5, 4], t: t('lcl'), low: 1 }, { v: lm.cl, c: '#8d99a1' }], tap: rv ? null : l => { S.lot = l; g.act({ k: 'map' }); sync(); render(true) } }) }
   if (S.tab === 'spc') { const l = S.lot; if (g.p.batch) l.meas.forEach((m, i) => waferMap($('#wm' + i), m, g.p.target, rng3(g), 88)); else waferMap($('#wm'), l.meas[0], g.p.target, rng3(g), 112) }
 }
-function sync() { // 3D 里显示什么
-  const g = S.g
-  if (!g) { st.w.status(null); return }
+const notePin = p => () => toast(`${L(p.n)}\n${plain(L(p.d))}`, 5500)
+function sync() {
+  const g = S.g; if (!g) { st.w.status(null); return } cap('')
   st.w.status({ proc: g.def.proc, units: g.p.units, alarm: g.done ? [] : g.alarmUnits(), stopped: g.L.stopped, metro2: g.L.metro2 })
-  const want = S.in3 ?? !['now', 'rev'].includes(S.tab)
-  if (want) { const k = g.def.proc, o = st.inside(k), l = S.lot; o.set({ ...g.p.base(), ...Object.fromEntries(Object.entries(l.log).filter(([q]) => q in g.p.base())) }); show3(k, l.meas, rng3(g)); st.setPins(o.pins.map((p, i) => ({ p: p[0], t: i + 1, cls: 'num', label: p[2], tap: () => toast(`<span lang="ja">${p[1]}</span> ${p[2]}<br>${plain(p[4])}`, 5000) }))) }
-  else { if (st.mode !== 'over' || S.foc !== S.g) { S.foc = g; const id = { cvd: 'cvd', etch: 'etch', ox: 'ox' + (g.lots[g.L.alarmLot].unit === 'F2' ? 2 : 1), cmp: 'cmp' + g.lots[g.L.alarmLot].unit }[g.def.proc]; st.focus(id) } pinsWorld() }
+  if (S.in3 ?? !['now', 'rev'].includes(S.tab)) { const o = st.inside(g.def.proc), l = S.lot; o.set({ ...g.p.base(), ...Object.fromEntries(Object.entries(l.log).filter(([q]) => q in g.p.base())) }); show3(g.def.proc, l.meas, rng3(g)); st.setPins(o.pins.map((p, i) => ({ p: p.p, t: i + 1, cls: 'num', label: L(p.n), tap: notePin(p) }))) }
+  else { if (st.mode !== 'over' || S.foc !== g) { S.foc = g; const u = g.lots[g.L.alarmLot].unit; st.focus({ cvd: 'cvd', etch: 'etch', ox: 'ox' + (u === 'F2' ? 2 : 1), cmp: 'cmp' + u }[g.def.proc]) } pinsWorld() }
   hud()
 }
-const SITE = { ox1: 'ox', ox2: 'ox', cvd: 'cvd', etch: 'etch', litho: 'litho', cmp1: 'cmp', cmp2: 'cmp', metro1: 'metro', metro2: 'metro' }
-function pinsWorld() { // 同类设备合成一个标签，避免手机上重叠
-  const al = S.g && !S.g.done ? S.g.alarmUnits() : [], N = [[['ox1', 'ox2'], '酸化炉'], [['cvd'], 'CVD'], [['etch'], 'エッチング'], [['litho'], '露光'], [['cmp1', 'cmp2'], 'CMP'], [['metro1', 'metro2'], '膜厚測定']]
-  st.setPins(N.map(([ids, t]) => { const q = ids.map(i => st.w.sites[i]), hot = al.length && SITE[ids[0]] === S.g.def.proc; return { p: [mean(q.map(s => s.x)), q[0].h + 0.75, mean(q.map(s => s.z))], t: hot ? t + '　異常' : t, cls: hot ? 'al' : '', tap: () => tapSite(ids[0]) } }))
-}
-function tapSite(id) { if (S.g) { if (SITE[id] === S.g.def.proc) { S.in3 = true; sync() } else toast(`<span lang="ja">${id.toUpperCase()}</span> 不在这次的调查范围内`); return } if (SITE[id]) openTool(SITE[id]) }
-function openTool(k) { S.tab = 'tour'; S.tool = k; S.part = -1; const o = st.inside(k); toolPins(o); if (S.sheet === 0) sheet(1); render(); st.frameIn(true) }
-const toolPins = o => st.setPins(o.pins.map((p, i) => ({ p: p[0], t: i + 1, cls: 'num' + (S.part === i ? ' on' : ''), label: p[2], tap: () => A.part(i) })))
-function goHome() { S.g = null; S.page = 'home'; S.tab = 'duty'; S.tool = null; S.in3 = null; st.home(); pinsWorld(); st.w.status(null); sheet(1); render() }
-function begin(def) { try { S.g = new Game(def) } catch (e) { console.error(e); toast('这个案例没生成成功，请再试一次'); return } const g = S.g; Object.assign(S, { page: 'game', tab: 'now', lot: g.lots[g.L.alarmLot], show: new Set(g.p.units), met: g.L.alarm === 'u' ? 'u' : 'avg', par: null, in3: null, first: null, picks: [], mon: {}, ins: {}, ev: false, foc: null, sm: new Set(), rep: [] }); sheet(1); sync(); render() }
-const after = () => { sync(); render(true) }
-const said = r => { if (r && r.a && r.a.bad) toast(`这段时间有 ${r.a.bad} 批新货受影响。可疑的腔体可以先停机。`, 3600) }
+const SITE = { ox1: 'ox', ox2: 'ox', cvd: 'cvd', etch: 'etch', litho: 'litho', cmp1: 'cmp', cmp2: 'cmp', metro1: 'metro', metro2: 'metro', wet: 'wet', implant: 'implant', rtp: 'rtp', pvd: 'pvd' }
+function pinsWorld() { const al = S.g && !S.g.done ? S.g.alarmUnits() : []; st.setPins(TOUR.map(k => { const q = Object.keys(SITE).filter(i => SITE[i] === k), s = q.map(i => st.w.sites[i]), hot = al.length && k === S.g.def.proc; return { p: [mean(s.map(x => x.x)), s[0].h + 0.75, mean(s.map(x => x.z))], t: L(SHORT[k]) + (hot ? ' · ' + t('abn') : ''), cls: 'lbl' + (hot ? ' al' : ''), tap: () => tapSite(q[0]) } })) }
+function tapSite(id) { const k = SITE[id]; if (!k) return; if (S.g) { if (k === S.g.def.proc) { S.in3 = true; sync() } else toast(t('notHere')); return } openTool(k) }
+function openTool(k) { Object.assign(S, { tab: 'tour', tool: k, th: null, part: -1, all: false }); cap(''); const o = st.inside(k); toolPins(o); if (S.sheet === 0) sheet(1); render(); if (PROC[k]) applyKnob(k); st.frameIn(true) }
+const toolPins = o => st.setPins(o.pins.map((p, i) => ({ p: p.p, t: i + 1, cls: 'num' + (S.part === i && S.tool ? ' on' : ''), label: L(p.n), tap: () => S.tool ? A.part(i) : notePin(p)() })))
+function openTh(id) { Object.assign(S, { page: 'home', g: null, tab: 'theory', th: id, tool: null, all: false }); if (!canTool(id)) S.thv = 'sec'; store.read(id); if (S.sheet === 0) sheet(1); thView(); render() }
+function goHome(tab = 'duty') { Object.assign(S, { g: null, page: 'home', tab, tool: null, th: null, in3: null, all: false }); cap(''); st.home(); pinsWorld(); st.w.status(null); sheet(1); render() }
+function begin(def) { try { S.g = new Game(def) } catch (e) { console.error(e); S.g = null; toast(t('genErr')); return } const g = S.g; Object.assign(S, { page: 'game', tab: 'now', tool: null, th: null, all: false, lot: g.lots[g.L.alarmLot], show: new Set(g.p.units), met: g.L.alarm === 'u' ? 'u' : 'avg', par: null, in3: null, first: null, marks: {}, mon: {}, ins: {}, ev: false, foc: null, sm: new Set(), po: new Set(), rep: [] }); sheet(1); sync(); render() }
+const after = () => { sync(); render(true) }, said = r => { if (r && r.a && r.a.bad) toast(t('hurtN', { n: r.a.bad }), 3800) }
+function thTop() { const o = st.inside('section'); o.onState = secPins; if (!S.all) { o.stop(); o.go('metal', true) } cap(''); secPins() }
 
 const A = {
-  tab(v) { $('#toast').classList.remove('on'); S.tab = v; if (S.page === 'home') { if (S.tool || st.mode === 'walk') { S.tool = null; st.home() } pinsWorld() } else { if (v === 'spc' && !S.g.done) S.g.act({ k: 'spc' }); if (v === 'par') S.par = null; S.in3 = null; sync() } if (S.sheet === 0) sheet(1); render() },
+  tab(v) { hush(); if (S.page === 'home') { const same = S.tab === v; Object.assign(S, { tab: v, tool: null, th: null, all: false }); cap(''); if (v === 'theory') thTop(); else { if (st.mode !== 'over' || same) st.home(); pinsWorld() } } else { S.tab = v; if (v === 'spc' && !S.g.done) S.g.act({ k: 'spc' }); if (v === 'par') S.par = null; S.in3 = null; sync() } if (S.sheet === 0) sheet(1); render() },
   start: v => begin(CASES.find(c => c.id === v)), random: () => begin(randomCase(1 + Math.floor(Math.random() * 1e6))), again: () => begin(S.g.def),
-  quit() { if (S.page === 'game' && S.g.acts.length && !confirm('退出后，这次值班的进度不会保留。要退出吗？')) return; goHome() },
-  out() { S.tool = null; st.home(); pinsWorld(); sheet(1); render() },
-  walk() { S.tab = 'tour'; S.tool = null; st.walk(); pinsWorld(); sheet(0); render(); toast('左下角摇杆走动，拖动画面转头。点设备看内部。', 4200) },
-  io() { S.in3 = st.mode !== 'in'; sync() },
-  tool: openTool, part(v) { v = +v; S.part = S.part === v ? -1 : v; toolPins(st.cur); render(true); if (S.part >= 0) { const e = body.querySelector('.parts .on'); if (e) e.scrollIntoView({ block: 'nearest' }) } },
-  kreset() { delete S.knob[S.tool]; render(true) },
-  stop(u) { S.g.stop(u); after() }, metro2() { S.g.switchMetro(); after() }, events() { S.ev = true; S.g.act({ k: 'events' }); render(true) },
-  hint() { if (!S.g.hint()) toast('没有更多提示了'); render(true) },
-  met(v) { S.met = v; render(true) }, show(u) { S.show.has(u) ? S.show.size > 1 && S.show.delete(u) : S.show.add(u); render(true) },
-  par(v) { S.par = v || null; if (v) S.g.view(v); sync(); render() },
-  re(v) { const r = S.g.re(S.lot, +v); said(r); after(); toast(`${S.lot.id}：${r.was.toFixed(S.g.p.dec)} → ${r.avg.toFixed(S.g.p.dec)} nm`, 3000) },
-  first() { S.first = S.lot; render(true) }, std() { said(S.g.std()); after(); toFeed() },
-  mon() { said(S.g.mon(S.mon.unit, S.mon.tweak, +S.mon.tool)); after(); toFeed() },
-  insp() { if (!S.g.L.stopped.has(S.ins.unit)) S.g.stop(S.ins.unit); said(S.g.insp(S.ins.unit, S.ins.part)); after(); toFeed() },
-  pick(v) { const i = S.picks.findIndex(p => p.id === v); if (i >= 0) S.picks.splice(i, 1); else { if (S.picks.length > 1) return toast('最多选两个原因'); S.picks.push({ id: v, unit: FAULT[v].all ? '*' : null }) } render(true) },
-  punit(v) { const [c, u] = v.split('|'); S.picks.find(p => p.id === c).unit = u; render(true) },
-  finish() { const D = S.g.conclude(S.picks, S.first); store.result(S.g.def.random ? 'random' : S.g.def.id, { total: D.total, grade: D.grade, title: S.g.def.random ? `随机值班 · ${PROCTX[S.g.def.proc].name[1]}` : S.g.def.title[1], at: Date.now() }); S.page = 'done'; S.tab = 'rev'; S.in3 = null; S.rep = (!S.g.def.random && store.get().rep[S.g.def.id]) || []; S.met = 'avg'; S.lot = S.g.lots.at(-1); sync(); render() },
-  phr(v) { const [i, k] = v.split('|').map(Number), t = $('#r' + i); t.value = (t.value ? t.value.trimEnd() + '\n' : '') + PHRASE[i][k][0]; saveRep(t); t.focus() },
-  smp(v) { S.sm.add(+v); render(true) },
-  async copy() { const t = compose(S.g, S.rep); try { await navigator.clipboard.writeText(t); toast('已复制') } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); toast(ok ? '已复制' : '复制失败，请长按文字手动复制') } },
+  quit() { if (S.page === 'game' && S.g.acts.length && !confirm(t('askQuit'))) return; goHome() },
+  out() { hush(); if (S.th) { S.th = null; thTop(); return render() } S.tool = null; st.home(); pinsWorld(); sheet(1); render() },
+  walk() { Object.assign(S, { tab: 'tour', tool: null, th: null }); st.walk(); pinsWorld(); sheet(0); render(); toast(t('walkT'), 4500) },
+  io() { S.in3 = st.mode !== 'in'; sync() }, tool: openTool, th: openTh, replay() { S.thv = 'sec'; thView(); hud() }, thv(v) { S.thv = v; thView(); hud() },
+  playAll() { if (S.all) { S.all = false; st.ins.section.stop() } else playAll(); render(true) },
+  part(v) { v = +v; S.part = S.part === v ? -1 : v; toolPins(st.cur); render(true); if (S.part >= 0) { const e = body.querySelector('.parts .on'); if (e) e.scrollIntoView({ block: 'nearest' }) } },
+  kreset() { delete S.knob[S.tool]; render(true) }, term(v) { S.term = S.term === v ? null : v; render(true) },
+  stop(u) { S.g.stop(u); after() }, metro2() { S.g.switchMetro(); after() }, events() { S.ev = true; S.g.act({ k: 'events' }); render(true) }, hint() { if (!S.g.hint()) toast(t('nohint')); render(true) },
+  met(v) { S.met = v; render(true) }, show(u) { S.show.has(u) ? S.show.size > 1 && S.show.delete(u) : S.show.add(u); render(true) }, par(v) { S.par = v || null; if (v) S.g.view(v); sync(); render() },
+  re(v) { const r = S.g.re(S.lot, +v); after(); toast(`${S.lot.id}: ${r.was.toFixed(S.g.p.dec)} → ${r.avg.toFixed(S.g.p.dec)} nm`, 3000); said(r) },
+  first() { S.first = S.lot; render(true) }, std() { const r = S.g.std(); after(); toFeed(); said(r) }, mon() { const r = S.g.mon(S.mon.unit, S.mon.tweak, +S.mon.tool); after(); toFeed(); said(r) },
+  insp() { if (!S.g.L.stopped.has(S.ins.unit)) S.g.stop(S.ins.unit); const r = S.g.insp(S.ins.unit, S.ins.part); after(); toFeed(); said(r) },
+  mark(v) { const [c, k] = v.split('|'), m = S.marks[c]; if (k === 'no') { if (m && m.no) delete S.marks[c]; else S.marks[c] = { no: true } } else if (m && !m.no) delete S.marks[c]; else { if (picks().length > 1) return toast(t('max2')); S.marks[c] = { unit: FAULT[c].all ? '*' : null } } render(true) },
+  punit(v) { const [c, u] = v.split('|'); S.marks[c].unit = u; render(true) },
+  finish() { const d = S.g.conclude(picks(), S.first), q = S.g.def; store.result(q.random ? 'random' : q.id, { total: d.total, grade: d.grade, proc: q.proc, at: Date.now() }); Object.assign(S, { page: 'done', tab: 'rev', in3: null, met: 'avg', lot: S.g.lots.at(-1) }); S.rep = (!q.random && store.get().rep[q.id]) || []; sync(); render() },
+  phr(v) { const [i, k] = v.split('|').map(Number), e = $('#r' + i); e.value = (e.value ? e.value.trimEnd() + '\n' : '') + L(PHRASE[i][k], S.rl); saveRep(e) }, smp(v) { v = +v; S.sm.has(v) ? S.sm.delete(v) : S.sm.add(v); render(true) },
+  async copy() { const s = compose(S.g, S.rep, S.rl); try { await navigator.clipboard.writeText(s); toast(t('copied')) } catch { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); toast(t(ok ? 'copied' : 'nocopy')) } },
   export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.dump()], { type: 'application/json' })); a.download = 'fab-record.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) },
-  import() { const f = $('#file'); f.onchange = async () => { try { store.load(await f.files[0].text()); render(); toast('已导入') } catch { toast('这个文件不是本 App 导出的记录，没有导入') } }; f.click() }
+  import() { const f = $('#file'); f.onchange = async () => { try { store.load(await f.files[0].text()); render(); toast(t('impOk')) } catch { toast(t('impNg')) } }; f.click() }
 }
-const toFeed = () => { const f = body.querySelector('.feed'); if (f) f.previousElementSibling.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
-function saveRep(t) { S.rep[+t.dataset.r] = t.value; if (!S.g.def.random) store.report(S.g.def.id, Array.from({ length: 5 }, (_, i) => S.rep[i] || '')) }
-document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) A[t.dataset.a](t.dataset.v) })
-body.addEventListener('change', e => { const k = e.target.dataset.s; if (!k) return; if (k === 'first') S.first = e.target.value === '' ? null : S.g.lots[+e.target.value]; else { const [o, f] = k.split('.'); S[o][f] = e.target.value } render(true) })
-body.addEventListener('input', e => { const t = e.target; if (t.dataset.k) { (S.knob[S.tool] ||= {})[t.dataset.k] = +t.value; applyKnob(S.tool) } if (t.dataset.r) saveRep(t) })
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (st) { sheet(S.sheet); if (S.page === 'home' && !S.tool && st.mode === 'over') st.home() } }, 150) })
+const toFeed = () => { const f = body.querySelector('.feed'); if (f) f.previousElementSibling.scrollIntoView({ block: 'start' }) }
+function saveRep(e) { S.rep[+e.dataset.r] = e.value; if (!S.g.def.random) store.report(S.g.def.id, Array.from({ length: 5 }, (_, i) => S.rep[i] || '')) }
+function relang(l) { setLang(l); if (S.g) sync(); else if (S.th) { const x = D(S.th); if (x.sec && S.thv === 'sec') { cap(L(CAPS[S.capK])); secPins() } else if (st.mode === 'in') toolPins(st.cur); else pinsWorld() } else if (S.tab === 'theory') { secPins(); if (S.all) cap(L(CAPS[S.capK])) } else if (S.tool) toolPins(st.cur); else pinsWorld(); hush(); render(true) }
+document.addEventListener('click', e => { const q = e.target.closest('[data-a]'); if (q && !q.disabled) A[q.dataset.a](q.dataset.v) })
+document.addEventListener('change', e => { if (e.target.id === 'lang') return relang(e.target.value); const k = e.target.dataset.s; if (!k) return; if (k === 'first') S.first = e.target.value === '' ? null : S.g.lots[+e.target.value]; else if (k === 'rl') S.rl = e.target.value; else { const [o, f] = k.split('.'); S[o][f] = e.target.value } render(true) })
+body.addEventListener('toggle', e => { const i = e.target.dataset && e.target.dataset.i; if (i !== undefined && S.po) e.target.open ? S.po.add(+i) : S.po.delete(+i) }, true)
+body.addEventListener('input', e => { const q = e.target; if (q.dataset.k) { (S.knob[S.tool] ||= {})[q.dataset.k] = +q.value; applyKnob(S.tool) } if (q.dataset.r) saveRep(q) })
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (st) { sheet(S.sheet); if (S.page === 'home' && !S.tool && !S.th && st.mode === 'over') st.home() } }, 150) })
 
-try { st = await Stage.make($('#gl')); st.onPick = tapSite; sheet(1); st.home(true); pinsWorld(); render(); $('#boot').style.opacity = 0; setTimeout(() => $('#boot').remove(), 450) } catch (e) { console.error(e); let gl = null; try { gl = document.createElement('canvas').getContext('webgl2') } catch { } $('#boot').style.padding = '24px'; $('#boot').textContent = gl ? '页面启动出错：' + e.message + '。请刷新重试。' : '这台设备或浏览器不支持 3D 画面（WebGL 2）。请更新系统，或换一个浏览器再试。' }
+$('#boot').textContent = t('boot')
+try { st = await Stage.make($('#gl')); st.onPick = tapSite; sheet(1); st.home(true); pinsWorld(); render(); $('#boot').style.opacity = 0; setTimeout(() => $('#boot').remove(), 450) } catch (e) { console.error(e); let gl = null; try { gl = document.createElement('canvas').getContext('webgl2') } catch { } $('#boot').style.padding = '24px'; $('#boot').textContent = gl ? t('bootErr', { e: e.message }) : t('noGL') }
 window.__fab = { S, A, get st() { return st } }
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { })
