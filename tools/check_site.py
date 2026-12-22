@@ -3,7 +3,7 @@
 用法（在仓库根目录）：python3 tools/check_site.py
 只读，不改任何文件。发现问题时列出并以非零状态退出。
 """
-import gzip, json, re, sys
+import json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,17 +72,32 @@ shadow_refs = set(walk(shadow))
 for rel in sorted(shadow_refs):
     exists("shadowing", "audio/" + rel)
 
-# 5. 日语研习室：每句音频所在的分块存在，且字节范围不越界
-pack = json.loads(gzip.decompress((ROOT / "japanese-study/charon/book.gz").read_bytes()))
+# 5. 日语研习室：每句录音所在的文件存在、字节范围不越界；书里要录的句子都有录音；引用的条目都存在
+js = ROOT / "japanese-study"
+sys.path.insert(0, str(js / "tools"))
+import clips as jclips
+jbook = json.loads((js / "data/book.json").read_text(encoding="utf-8"))
+jvoice = json.loads((js / "data/voice.json").read_text(encoding="utf-8"))
+json.loads((js / "data/ruby.json").read_text(encoding="utf-8"))
 sizes = {}
-for text, (chunk, start, end) in pack["idx"].items():
-    f = ROOT / f"japanese-study/charon/{chunk}.bin"
-    if chunk not in sizes:
-        sizes[chunk] = f.stat().st_size if f.is_file() else None
-        if sizes[chunk] is None:
-            bad(f"japanese-study: 缺少 charon/{chunk}.bin")
-    if sizes[chunk] is not None and not (0 <= start < end <= sizes[chunk]):
-        bad(f"japanese-study: 「{text}」的音频范围超出 charon/{chunk}.bin")
+for text, (chunk, start, end) in jvoice["i"].items():
+    rel = f"charon/{chunk}.bin" if isinstance(chunk, int) else f"voice/{chunk}.bin"
+    if rel not in sizes:
+        sizes[rel] = (js / rel).stat().st_size if exists("japanese-study", rel) else None
+    if sizes[rel] is not None and not (0 <= start < end <= sizes[rel]):
+        bad(f"japanese-study: 「{text}」的音频范围超出 {rel}")
+    if not isinstance(chunk, int) and chunk not in jvoice["v"]:
+        bad(f"japanese-study: voice/{chunk}.bin 没有版本号")
+jneed = [c[1] for c in jclips.clips(jbook)]
+jmiss = [k for k in jneed if k not in jvoice["i"]]
+if jmiss:
+    print(f"提示：日语研习室还有 {len(jmiss)} 句没有录音，例如「{jmiss[0]}」。")
+jids = {e["id"] for x in jbook["units"].values() for e in x.get("es", [])}
+jrefs = [z[2] for z in jbook["zh"]] + list(jbook["old"].values()) + [i for k in jbook["kana"] for i in k[3]]
+jrefs += [q[5] for u, x in jbook["units"].items() if u[0] != "X" for q in x.get("q", []) if q[5]] + [m[1] for x in jbook["units"].values() for m in x.get("merged", [])]
+for i in jrefs:
+    if i not in jids and i not in jbook["units"]:
+        bad(f"japanese-study: 引用了不存在的条目 {i}")
 
 # 6. PE 学习库：每页原图、裁切引用、第四类句子音频、复用的术语音频
 lib = ROOT / "pe-library"
@@ -136,7 +151,7 @@ for rel in json.loads((sp / "audio/index.json").read_text(encoding="utf-8")):
     exists("speak", "audio/" + rel)
 print(f"职场口语 {len(sbook['units'])} 课、{len(sjobs)} 条录音任务已核对。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
-      f"日语研习室 {len(pack['idx'])} 句 / {len(sizes)} 个分块已核对。")
+      f"日语研习室 {len(jids)} 条、{len(jvoice['i'])} 句录音 / {len(sizes)} 个文件已核对。")
 # 日常口语表达大全：每个场景、条目都有录音文件，时间点有效，关联编号存在
 kd = ROOT / "kaiwa/data"
 ks, kdict, kau = (json.loads((kd / f"{n}.json").read_text(encoding="utf-8")) for n in ("scenes", "dict", "audio"))

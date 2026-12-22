@@ -11,7 +11,7 @@
 | 日常口语表达大全 | [kaiwa/](https://zy1978242034-a11y.github.io/rice-calculator/kaiwa/) | 《日本人日常口语表达大全·听说实战增订版》全书：160 个场景（听、跟读、分角色）、275 条表达辞典、回译与间隔复习、随身听、学习记录，VOICEVOX 音频 |
 | 日语语法大全 | [bunpo/](https://zy1978242034-a11y.github.io/rice-calculator/bunpo/) | 《现代实用日语语法大全·增补修订版》全书：337 条语法（含难度、语体标签）、活用与敬语总表、词形总图、97 组近义对照、40 组练习、22 篇短文精读、随身听、间隔复习、学习记录，VOICEVOX 音频 |
 | 影子跟读 · 100天 | [shadowing/](https://zy1978242034-a11y.github.io/rice-calculator/shadowing/) | 按日带练的日语影子跟读，VOICEVOX 音频 |
-| 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 日语搭配素材（语法板块已隐藏，内容保留），Google Charon 音频，可选 Supabase 同步 |
+| 日和 · 日语研习室 | [japanese-study/](https://zy1978242034-a11y.github.io/rice-calculator/japanese-study/) | 《日语高频词组搭配与口语听说训练大全》定稿版全书：150 个核心名词、152 课、3332 条搭配与表达、情境练习、会话与朗读（分角色、跟读）、12 组混合练习、五十音与中文情境两套索引、随身听、间隔复习；VOICEVOX 与 Google Charon 音频，可选 Supabase 同步 |
 | 日和 · 日本原声 | [japanese/](https://zy1978242034-a11y.github.io/rice-calculator/japanese/) | 每日自动更新的公开日语视频听力清单 |
 | Fab English · 工程英语 | [english-study/](https://zy1978242034-a11y.github.io/rice-calculator/english-study/) | 工程英语词汇与复习 |
 | チョウの体重管理 | [chou/](https://zy1978242034-a11y.github.io/rice-calculator/chou/) | 饮食、体重、运动记录，详见 chou/README.md |
@@ -33,5 +33,6 @@
 - 职场口语的录音用 `speak/tools/make_audio.py` 在装有 VOICEVOX 的电脑上生成，没有录音的句子用系统语音。
 - 日常口语表达大全的数据由 `kaiwa/tools/extract.py`（解析 PDF，逐页核对文字）生成，录音和注音用 `kaiwa/tools/make_audio.py` 生成；读错的句子在 `readings_fix.json` 里更正后重跑即可，只会重录改动的句子。
 - 日语语法大全的内容在 `bunpo/data/book.json`；录音和注音用 `bunpo/tools/make_audio.py` 生成，读错的句子在 `bunpo/tools/readings_fix.json` 里更正后重跑即可，只会重录改动的句子。
-- 网站发布内容的上限是 1 GB，目前约 500 MB。大批新增音频前先看一下体积。
+- 日语研习室的内容由 `japanese-study/tools/extract.py`（解析素材书 PDF，漏掉的文字会列出来）和 `build.py` 生成；录音用 `make_audio.py` 在装有 VOICEVOX 的电脑上生成，只录 `charon/` 旧录音里没有的句子，读错的在 `readings_fix.json` 里更正后重跑即可。`charon/book.gz` 里还留着旧版教材和语法内容，`Chirp.ipynb` 只对应旧版。
+- 网站发布内容的上限是 1 GB，目前约 600 MB。大批新增音频前先看一下体积。
 - 虚拟晶圆厂只用公开的工艺公式和虚构参数，不要写入任何公司的真实数据。模型和案例的检查方法见 `fab/README.md`。
