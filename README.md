@@ -34,5 +34,5 @@
 - 日常口语表达大全：新版 PDF 用 `kaiwa/tools/build_data.py` 生成数据（逐页解析，版式不认识就报错），`readings.py` 用书上的假名逐句核对引擎读音，`make_audio.py` 只录有改动的单元。书上标错的假名在 `rubyfix.py` 里更正。辞典正文沿用，换版时先核对有没有改。
 - 日语语法大全的内容在 `bunpo/data/book.json`；录音和注音用 `bunpo/tools/make_audio.py` 生成，读错的句子在 `bunpo/tools/readings_fix.json` 里更正后重跑即可，只会重录改动的句子。
 - 日语研习室的内容由 `japanese-study/tools/extract.py`（解析素材书 PDF，漏掉的文字会列出来）和 `build.py` 生成；录音用 `make_audio.py` 在装有 VOICEVOX 的电脑上生成，只录 `charon/` 旧录音里没有的句子，读错的在 `readings_fix.json` 里更正后重跑即可。`charon/book.gz` 里还留着旧版教材和语法内容，`Chirp.ipynb` 只对应旧版。
-- 网站发布内容的上限是 1 GB，目前约 660 MB。大批新增音频前先看一下体积。
+- 网站发布内容的上限是 1 GB，目前约 760 MB。大批新增音频前先看一下体积。
 - 虚拟晶圆厂只用公开的工艺公式和虚构参数，不要写入任何公司的真实数据。模型和案例的检查方法见 `fab/README.md`。

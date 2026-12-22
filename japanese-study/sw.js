@@ -1,5 +1,5 @@
 // 改了页面或 data/ 里的文件后更新 NAME 的日期，手机才会取新版。音频单独存放，换版不会丢。
-const NAME='hiyori-20261223-1',AUDIO='hiyori-audio',FILES=['./','index.html','style.css','app.js','manifest.webmanifest','icon.svg','icon180.png','data/book.json','data/voice.json','data/ruby.json']
+const NAME='hiyori-20261223-3',AUDIO='hiyori-audio',FILES=['./','index.html','style.css','app.js','manifest.webmanifest','icon.svg','icon180.png','data/book.json','data/voice.json','data/ruby.json']
 self.oninstall=e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil((async()=>{
  const audio=await caches.open(AUDIO)

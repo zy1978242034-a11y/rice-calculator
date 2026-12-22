@@ -87,8 +87,8 @@ function J(s){                                 // *粗体* 和 [漢字|かな] �
 }
 const has=k=>!!VO.i[k]
 const playBtn=(k,t)=>`<button class="play" data-p="${reg({k,t})}" aria-label="播放 ${esc(plain(t))}">${icon(6)}</button>`
-function S(j,cn,{tag='',b=false,cls=''}={}){   // 一句：标签、喇叭、日文、中文
- let k=plain(j)+(b?'@B':''),i=reg({k,t:j})
+function S(j,cn,{tag='',b=false,cls='',k}={}){   // 一句：标签、喇叭、日文、中文
+ k??=plain(j)+(b?'@B':'');let i=reg({k,t:j})
  return `<div class="s ${cls}${has(k)?'':' nov'}" data-i="${i}" data-k="${esc(k)}">${tag?`<span class="tag${tag==='敬'?' k':''}">${tag}</span>`:''}<button class="play" data-p="${i}" aria-label="播放">${icon(6)}</button><div class="tx"><p lang="ja">${J(j)}</p>${cn?`<p class="cn">${esc(cn)}</p>`:''}</div></div>`
 }
 const wkey=(w,k)=>plain(w)+'|'+(k||'')
@@ -194,7 +194,7 @@ const sents=t=>t.match(/[^。？！]+[。？！]*[」』]*/g)
 const SECT={A:'A　根据意思说出搭配',B:'B　整句翻译',C:'C　情景输出',D:'D　其余搭配，整句说'}
 function Q(q,u){                                // 一道题：点开看答案，自己判对错
  let x=u[0]==='X',[n,tag,z,s,a,id]=x?[q[0],'',q[2],'',q[3],'']:q
- let ans=x?S(a)+`<p class="sub">${esc(q[4])}</p>${q[5].map(l=>'L'+String(l).padStart(3,'0')).map(v=>go(name(v)+' '+U[v].t,'unit/'+v,'link')).join('')}`:(s==='A'?S(E[id].t):'')+S(a)+(id&&s!=='A'?go(jt(E[id].t)+' ›','card/'+id,'link'):'')
+ let ans=x?S(a)+`<p class="sub">${esc(q[4])}</p>${q[5].map(l=>'L'+String(l).padStart(3,'0')).map(v=>go(name(v)+' '+U[v].t,'unit/'+v,'link')).join('')}`:(s==='A'?S(E[id].t,'',{k:tk(E[id]).k}):'')+S(a)+(id&&s!=='A'?go(jt(E[id].t)+' ›','card/'+id,'link'):'')
  return `<div class="q">${x&&q[1]?S(q[1],'',{b:true}):''}<button class="ask" data-act="ask"><span class="n">${n}</span>${tag?`<span class="tag${tag==='敬'?' k':''}">${tag}</span>`:''}<span class="grow">${esc(z)}</span></button><div class="ans" hidden>${ans}<div class="mark">${act('没说对','judge','',`data-v="0" data-id="${id||u+'-00'}"`)}${act('说对了','judge','primary',`data-v="1" data-id="${id||u+'-00'}"`)}</div></div></div>`
 }
 function exPage(u){
@@ -211,7 +211,7 @@ function study(id){
  return `<div class="between">${back()}${go(name(g.u)+(g.u[0]==='L'?' '+x.t:''),'unit/'+g.u,'link')}</div>${mono(L.length+' 条')}<h1>${g.u[0]==='N'?`<span lang="ja">${x.t}</span>　${g.t}`:g.t?g.t:jt(x.t)}</h1>${g.k===0&&x.note?`<div class="note">${esc(x.note)}</div>`:''}
  ${tools(act('循环','loop'))}${wrap(L.map(r=>entry(r)).join(''))}
  <h2>整组回忆</h2><p class="sub">不看上面，把提示说成日语，再点开核对。每条单独打分，没打分的按最下面的整组评分记。</p>
- <div class="panel">${L.map((r,k)=>{let e=E[r],y=e.e[e.e.length-1];return `<div class="q" data-row="${r}"><button class="ask" data-act="ask"><span class="n">${k+1}</span><span class="grow">${esc(e.z)}<small>${esc(y[2])}</small></span></button><div class="ans" hidden>${S(e.t)}${S(y[1])}<div class="mark">${['不会','模糊','掌握'].map((s,v)=>act(s,'rate1',v>1?'primary':'',`data-v="${v}" data-id="${r}"`)).join('')}</div></div></div>`}).join('')}</div>
+ <div class="panel">${L.map((r,k)=>{let e=E[r],y=e.e[e.e.length-1];return `<div class="q" data-row="${r}"><button class="ask" data-act="ask"><span class="n">${k+1}</span><span class="grow">${esc(e.z)}<small>${esc(y[2])}</small></span></button><div class="ans" hidden>${S(e.t,'',{k:tk(e).k})}${S(y[1])}<div class="mark">${['不会','模糊','掌握'].map((s,v)=>act(s,'rate1',v>1?'primary':'',`data-v="${v}" data-id="${r}"`)).join('')}</div></div></div>`}).join('')}</div>
  <h3>这组能独立说出来吗？</h3><div class="grid">${['不会','模糊','掌握','熟练'].map((s,v)=>act(s,'finish',v>1?'primary':'',`data-v="${v}" data-id="${id}"`)).join('')}</div>
  <div class="between">${i?go('‹ 上一组','study/'+groups[i-1].rows[0],'link'):'<span></span>'}${groups[i+1]?go('下一组 ›','study/'+groups[i+1].rows[0],'link'):''}</div>`
 }
@@ -285,12 +285,12 @@ function question(m,a){
  else{let y=pick(e.e);q.p=q.cn=y[2];q.tag=y[0]==='口'||y[0]==='敬'?y[0]:'';q.j=y[1]}
  if(q.kind==='test'){q.p=e.z;q.j=e.t;q.cn=e.z;let near=flow.filter(i=>i!==r.id&&E[i].t!==e.t&&partOf[E[i].u][1]===partOf[e.u][1]);q.opts=shuffle([r.id,...shuffle(near.length>3?near:flow).slice(0,3)])}
  if(q.kind==='cloze'){let y=pick(e.e.filter(y=>y[1].includes('*')))||e.e[0];q.j=y[1];q.cn=y[2]}
- q.a={k:plain(q.j),t:q.j}
+ q.a={k:e&&q.j===e.t?tk(e).k:plain(q.j),t:q.j}
  }
  let k=q.kind,e=E[r.id],blank=k==='cloze'?plain(q.j.replace(/\*[^*]+\*/g,'（　　　）')):''
  return `<div class="between">${back()}${mono(`${q.i+1} / ${q.rows.length}`+(q.sample?' · 未学预练':''))}</div>${meter(q.i+1,q.rows.length)}<div class="panel question"><small>${{test:'选出对应的搭配',cloze:'补出空里的搭配',delay:opt.delay+' 秒后播放日语，抢在它前面说',listen:'听完说出中文意思',cn:'说成日语'}[k]}${q.tag?`　<span class="tag${q.tag==='敬'?' k':''}">${q.tag}</span>`:''}</small>
  <h2>${k==='listen'?`<button class="primary" data-act="again">${icon(6)} 再听一遍</button>`:k==='cloze'?`<span lang="ja">${esc(blank)}</span><small>${esc(q.cn)}</small>`:esc(q.p)}</h2>
- ${q.show?`<hr>${k==='test'?`<strong>${q.right?'答对了':'再记一次'}</strong>`:''}${S(q.j,k==='test'?'':q.cn)}${e&&k!=='test'?go(jt(e.t)+' '+esc(e.z)+' ›','card/'+r.id,'link'):''}${k==='test'?act('下一题','score','primary wide',`data-v="${q.right?1:0}"`):m==='due'?`<div class="grid">${['不会','模糊','掌握','熟练'].map((s,v)=>act(s,'score',v>1?'primary':'',`data-v="${v}"`)).join('')}</div>`:`<div class="pair" style="margin-top:12px">${act('没说对','score','','data-v="0"')}${act('说对了','score','primary','data-v="1"')}</div>`}`
+ ${q.show?`<hr>${k==='test'?`<strong>${q.right?'答对了':'再记一次'}</strong>`:''}${S(q.j,k==='test'?'':q.cn,{k:q.a.k})}${e&&k!=='test'?go(jt(e.t)+' '+esc(e.z)+' ›','card/'+r.id,'link'):''}${k==='test'?act('下一题','score','primary wide',`data-v="${q.right?1:0}"`):m==='due'?`<div class="grid">${['不会','模糊','掌握','熟练'].map((s,v)=>act(s,'score',v>1?'primary':'',`data-v="${v}"`)).join('')}</div>`:`<div class="pair" style="margin-top:12px">${act('没说对','score','','data-v="0"')}${act('说对了','score','primary','data-v="1"')}</div>`}`
  :k==='test'?q.opts.map((o,i)=>act(J(E[o].t),'choose','opt',`data-n="${i}" lang="ja"`)).join(''):act('核对答案','reveal','primary wide')}</div>`
 }
 function score(v){
@@ -309,7 +309,7 @@ let P=null,seq=0,url,utter;const chunks=new Map(),silent={}
 const src=f=>typeof f==='number'?`./charon/${f}.bin`:`./voice/${f}.bin?v=${VO.v[f]}`
 function chunk(f){
  if(!chunks.has(f)){
- if(chunks.size>=40)chunks.delete(chunks.keys().next().value)
+ if(chunks.size>=30)chunks.delete(chunks.keys().next().value)
  chunks.set(f,fetch(src(f)).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).catch(e=>{chunks.delete(f);throw e}))
  }return chunks.get(f)
 }
@@ -397,10 +397,10 @@ async function download(p,b){
 
 /* ---------- 使用说明 ---------- */
 function guide(){
- let ac=[['端','はしが','⓪','平板型。接「が」仍然高。','端が'],['箸','はしが','①','头高型。「し」已经低了。','箸が'],['橋','はしが','②','尾高型。低音落在「が」上。','橋が'],['お菓子','おかしが','②','中高型。词内的「し」已经低了。','お菓子が']]
+ let ac=[['端','はしが','⓪','平板型。接「が」仍然高。','端がある'],['箸','はしが','①','头高型。「し」已经低了。','箸がある'],['橋','はしが','②','尾高型。低音落在「が」上。','橋がある'],['お菓子','おかしが','②','中高型。词内的「し」已经低了。','お菓子がある']]
  return `${back()}<h1>使用说明与音调读法</h1><h2>怎么用</h2><div class="panel"><p><b>按顺序练：</b>「今日」会接着上次的进度，一次一组。先听搭配和例句，再合上书回忆，最后做情境练习。</p><p><b>知道中文，不知道日语：</b>点右上角「查询」，直接输入中文，例如「突然有事」会找到「予定が入る」。</p><p><b>知道名词，不知道后面接什么：</b>到「名词」里点那个词，常用的说法都在一页。</p><p><b>复习：</b>不会的 10 分钟后再练，其他按 1、3、7、14、30、60 天出现。</p></div>
  <h2>标记</h2><div class="panel"><table><tr><td><span class="tag">口</span></td><td>朋友、熟人之间的说法。</td></tr><tr><td><span class="tag k">敬</span></td><td>对前辈、上司、客户或在汇报里用的敬体。</td></tr><tr><td><span class="tag">A</span> <span class="tag">B</span></td><td>不同场合的例句，不是逐字对译。</td></tr><tr><td><b>粗体</b></td><td>搭配在句中实际变成的样子。</td></tr><tr><td>汉字上的小字</td><td>书上只给难读的词注音。点「假名」给全句注音，由程序标注，多音字请对照录音。</td></tr></table></div>
- <h2>音调</h2><p>按东京式共通语标注。<span class="rust">⓪</span> 表示词内和后接助词都不下降，<span class="rust">①</span> 表示第一拍之后下降，依此类推。上面有线的是高音，线在哪里折下来，就在哪里降。</p><div class="panel">${ac.map(([w,k,a,z,t])=>`<div class="w">${playBtn(t+'|'+k,t)}<div><strong lang="ja">${w}</strong> <span class="rust">${a}</span>　<span class="pit" lang="ja" style="font-size:1.1em">${pitch(k,a)}</span><p>${z}</p></div></div>`).join('')}</div>
+ <h2>音调</h2><p>按东京式共通语标注。<span class="rust">⓪</span> 表示词内和后接助词都不下降，<span class="rust">①</span> 表示第一拍之后下降，依此类推。上面有线的是高音，线在哪里折下来，就在哪里降。</p><div class="panel">${ac.map(([w,k,a,z,t])=>`<div class="w">${playBtn(t+'|'+k+'ある',t)}<div><strong lang="ja">${w}</strong> <span class="rust">${a}</span>　<span class="pit" lang="ja" style="font-size:1.1em">${pitch(k,a)}</span><p>${z}</p></div></div>`).join('')}</div><p class="sub">录音读的是「～がある」，这样能听出「が」是高是低。</p>
  <p>「端」和「橋」单独读几乎一样，接上「が」才分得出来，所以练音调时一定带助词读。让音高下降就行，不用把有标号的那一拍喊得更响。</p><h3>怎样数拍</h3><p>「ん」「っ」「ー」各算一拍，小「ゃゅょ」和前一个假名合成一拍。「調整」是ちょ・う・せ・い，四拍。「すっきり」是す・っ・き・り，四拍，<span class="rust">③</span> 表示「き」之后下降。</p>
  <h3>拟态词音调的常见倾向</h3><div class="panel"><table><tr><th>用法</th><th>音调</th><th>例</th></tr><tr><td>副词，或接「する」</td><td class="rust">①</td><td lang="ja">髪がさらさらする　窓ががたがた鳴る</td></tr><tr><td>接「の・だ・に・な」，说明状态</td><td class="rust">⓪</td><td lang="ja">さらさらの髪　電車ががらがらだ　くたくたになる</td></tr></table></div><p>这是两拍重复词的常见倾向，不是固定规则，以每个词条旁的标注为准。「ゆっくり、ぐっすり、すっきり」这类多数是 <span class="rust">③</span>。</p>
  <h3>其他符号</h3><p><span class="rust">②·③</span> 表示词典列出两种读法，选一种读熟就行。<span class="rust">＊</span> 表示词典没有直接收录整个复合词，按组成成分推定，仅供参考。</p>

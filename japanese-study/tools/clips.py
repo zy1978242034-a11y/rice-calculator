@@ -25,7 +25,7 @@ def clips(B):
         key = plain(t) + b if kana is None else plain(t) + '|' + kana
         if key in seen: return
         seen.add(key); yield u, key, t, v, kana, acc
-    for t, k, a in (('端が', 'はしが', '⓪'), ('箸が', 'はしが', '①'), ('橋が', 'はしが', '②'), ('お菓子が', 'おかしが', '②')): yield from one('guide', t, kana=k, acc=a)      # 音调说明
+    for t, k, a in (('端がある', 'はしがある', '④'), ('箸がある', 'はしがある', '①'), ('橋がある', 'はしがある', '②'), ('お菓子がある', 'おかしがある', '②')): yield from one('guide', t, kana=k, acc=a)      # 音调说明
     for n, (u, x) in enumerate(B['units'].items()):
         o = F if n % 2 else K
         if u[0] == 'N': yield from one(u, x['t'], kana=x['k'], acc=x['a'])
