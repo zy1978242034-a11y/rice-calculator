@@ -152,24 +152,40 @@ for rel in json.loads((sp / "audio/index.json").read_text(encoding="utf-8")):
 print(f"职场口语 {len(sbook['units'])} 课、{len(sjobs)} 条录音任务已核对。")
 print(f"晶圆研习 {sum(aud.values()) + 2 * len(book['terms']) + len(book['weeks'])} 段、影子跟读 {len(shadow_refs)} 段、"
       f"日语研习室 {len(jids)} 条、{len(jvoice['i'])} 句录音 / {len(sizes)} 个文件已核对。")
-# 日常口语表达大全：每个场景、条目都有录音文件，时间点有效，关联编号存在
+# 日常口语表达大全：每个单元都有录音文件，时间点有效；课、条目、页码、练习引用的内容都存在
 kd = ROOT / "kaiwa/data"
-ks, kdict, kau = (json.loads((kd / f"{n}.json").read_text(encoding="utf-8")) for n in ("scenes", "dict", "audio"))
+ks, kdict, kg, kau = (json.loads((kd / f"{n}.json").read_text(encoding="utf-8")) for n in ("scenes", "dict", "guide", "audio"))
 kids = {e["id"] for e in kdict["entries"]}
-for u in [f"s{s['id']}" for s in ks["scenes"]] + [f"e{i}" for i in sorted(kids)] + ["front"]:
+sids = {s["id"] for s in ks["scenes"]}
+want = {f"s{i}" for i in sids} | {f"t{i}" for i in sids} | {f"l{l['id']}" for l in ks["long"]} | {f"p{e['p']}" for e in kg["ph"]} | {"prv", "w"} | {f"e{i}" for i in kids}
+if not want <= set(kau):
+    bad(f"kaiwa: 时间表缺少 {sorted(want - set(kau))[:5]}")
+for u, m in kau.items():
     exists("kaiwa", f"audio/{u}.m4a")
     last = 0
-    for k, v in kau.get(u, {}).items():
+    for k, v in m.items():
         if not last <= v[0] < v[1]:
             bad(f"kaiwa: {u} {k} 的时间点无效")
         last = v[1]
-    if not last:
-        bad(f"kaiwa: {u} 没有时间表")
 for s in ks["scenes"]:
+    need = {f"d{i}" for i in range(len(s["lines"]))} | {f"c{i}" for i in range(len(s["cmp"]))} | {"f", "a"} | {f"r{i}" for i in range(len(s["re"]))}
+    if need - set(kau.get(f"s{s['id']}", {})) or {f"x{i}" for i in range(12)} - set(kau.get(f"t{s['id']}", {})):
+        bad(f"kaiwa: 第 {s['id']} 课有句子没有录音")
     for i in s["rel"]:
         if i not in kids:
-            bad(f"kaiwa: 场景 {s['id']} 关联了不存在的条目 {i}")
-print(f"日常口语 {len(ks['scenes'])} 场景、{len(kids)} 条目、{sum(map(len, kau.values()))} 句录音已核对。")
+            bad(f"kaiwa: 第 {s['id']} 课关联了不存在的条目 {i}")
+for l in ks["long"]:
+    if len(kau.get(f"l{l['id']}", {})) != len(l["lines"]):
+        bad(f"kaiwa: 长对话 {l['id']} 有句子没有录音")
+for c in ks["chapters"]:
+    for card in [f[3] for f in c["fill"]] + [b[0] for b in c["back"]]:
+        u, k = card.split("|")
+        if k not in kau.get(u, {}):
+            bad(f"kaiwa: 第 {c['n']} 篇练习引用了没有录音的 {card}")
+for i in {i for _, a in kg["use"] for i in a} | {i for o in kg["ov"] for b in o["b"] if b[0] == "ls" for i in b[1]}:
+    if i not in sids:
+        bad(f"kaiwa: 引用了不存在的课 {i}")
+print(f"日常口语 {len(sids)} 课、{len(ks['long'])} 段长对话、语音篇 {len(kg['ph'])} 页、{len(kids)} 条目、{sum(map(len, kau.values()))} 句录音已核对。")
 
 bd = ROOT / "bunpo/data"
 bk, bau = (json.loads((bd / f"{n}.json").read_text(encoding="utf-8")) for n in ("book", "audio"))
