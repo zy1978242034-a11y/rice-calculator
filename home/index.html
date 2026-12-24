@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#d9d3c8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="我们的小家">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" href="icon180.png">
+<title>我们的小家</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;place-items:center;padding:24px;background:#d9d3c8;color:#1d2420;font:17px/1.6 "PingFang SC","Hiragino Sans GB",system-ui,sans-serif}
+main{width:min(340px,100%);display:grid;gap:14px;justify-items:center}img{width:84px;height:84px;border-radius:20px}h1{font-size:22px;margin:0}p{margin:0;color:#4a544d;text-align:center}form{display:grid;gap:10px;width:100%}form[hidden]{display:none}
+input{width:100%;height:52px;border:1.5px solid #8a9088;border-radius:14px;background:#f4f1ea;color:#1d2420;font:600 18px/1 ui-monospace,Menlo,monospace;text-align:center;letter-spacing:.04em;text-transform:uppercase}input:focus{outline:3px solid #4e6e62;outline-offset:1px}
+button{height:52px;border:0;border-radius:14px;background:#3f5d52;color:#fff;font-family:inherit;font-size:18px;font-weight:600}button:disabled{opacity:.6}#say{min-height:1.6em}
+</style>
+</head>
+<body>
+<main><img src="icon180.png" alt=""><h1>我们的小家</h1>
+<form id="f" hidden><label for="c" style="text-align:center;color:#4a544d">访问码</label><input id="c" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" required><button id="b">打开</button></form>
+<p id="say" role="status">正在打开</p></main>
+<script type="module">
+const $ = i => document.getElementById(i), say = t => $('say').textContent = t, hex = s => Uint8Array.from(s.match(/../g), x => parseInt(x, 16));
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('home-key', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (m, f) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('k', m), r = f(t.objectStore('k')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
+const fits = async k => { const r = await fetch('list.bin', { cache: 'no-store' }); if (!r.ok) throw Error('net'); const b = await r.arrayBuffer(); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); return true; } catch { return false; } };
+async function worker() { await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); const r = await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(ok => { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 4000); }); return r.active; }
+async function go() { say('正在打开'); const w = await worker(); w.postMessage('key'); location.replace('app.html'); }
+function ask(t = '') { $('f').hidden = false; say(t); }
+if (!('serviceWorker' in navigator) || !crypto.subtle) say('这个浏览器打不开，请用 Safari 的普通窗口（不要用无痕浏览）');
+else try { const k = await tx('readonly', s => s.get('key')).catch(() => null); let ok = false; if (k) try { ok = await fits(k); } catch { ok = true; } ok ? await go() : ask(k ? '访问码已更换，请重新输入' : '第一次使用需要输入，之后自动进入'); } catch { ask('没有载入成功，请检查网络后再试'); }
+$('f').addEventListener('submit', async e => { e.preventDefault(); $('b').disabled = true; say('正在核对'); try {
+  const c = $('c').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), m = await crypto.subtle.importKey('raw', new TextEncoder().encode(c), 'PBKDF2', false, ['deriveKey']), k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: hex('64d757aa25279d3cf1320e694ec01328'), iterations: 600000 }, m, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  if (!await fits(k)) { say('访问码不对'); return; } await tx('readwrite', s => s.put(k, 'key')); navigator.storage?.persist?.(); await go();
+} catch { say('没有载入成功，请检查网络后再试'); } finally { $('b').disabled = false; } });
+</script>
+</body>
+</html>
