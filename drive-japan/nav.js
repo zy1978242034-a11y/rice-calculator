@@ -8,7 +8,7 @@ function connect(...points){
   roads.push([a,b])
   for(const [from,to] of [[a,b],[b,a]]){
    const len=Math.hypot(to.x-from.x,to.z-from.z),dx=(to.x-from.x)/len,dz=(to.z-from.z)/len
-   const edge={from,to,dx,dz,len,x:from.x+1.675*dz,z:from.z-1.675*dx}
+   const edge={from,to,dx,dz,len,x:from.x+1.875*dz,z:from.z-1.875*dx}
    links.push(edge);from.exits.push(edge)
   }
  }
@@ -22,6 +22,7 @@ connect(wm,lot,shop,junction)
 connect(nc,mid,sc);connect(mid,avenue,em)
 const stops=[north,avenue,east,south,west,shop]
 const names=['北侧住宅街','中央通','东环路','南侧住宅街','西侧住宅街','星野停车场']
+const bend=p=>p===nw||p===ne||p===sw||p===se
 const turn=(a,b)=>a.dx*b.dz-a.dz*b.dx
 const at=(e,t)=>({x:e.x+t*e.dx,z:e.z+t*e.dz})
 function match(p,e){
@@ -106,7 +107,10 @@ export class Navigation {
   let ahead=candidate.len-this.progress,action='到达',symbol='⚑'
   for(let i=1;i<this.guidance.length;i++){
    const d=turn(this.guidance[i-1],this.guidance[i])
-   if(d){symbol=d>0?'↱':'↰';action=d>0?'右转':'左转';break}
+   if(d&&bend(this.guidance[i].from)&&ahead<29){
+    ahead=Math.max(0,ahead-9.5);symbol=d>0?'↱':'↰';action=d>0?'沿右弯':'沿左弯';break
+   }
+   if(d&&!bend(this.guidance[i].from)){symbol=d>0?'↱':'↰';action=d>0?'右转':'左转';break}
    ahead+=this.guidance[i].len
   }
   this.text=inBay?'驶出车位，进入通道':error>6?'请驶回道路':(this.recalc?'已改道 · ':'')+symbol+' '+Math.round(ahead)+' m '+action
@@ -123,7 +127,7 @@ export class Navigation {
   c.fillStyle='#31a799';c.fillRect(-9,-26,18,5)
   c.lineCap='round';c.lineJoin='round'
   c.beginPath();for(let [a,b] of roads)line(c,a,b)
-  c.strokeStyle='#64788a';c.lineWidth=7.5;c.stroke()
+  c.strokeStyle='#64788a';c.lineWidth=8.3;c.stroke()
   c.strokeStyle='#a8c0ca';c.lineWidth=.22;c.setLineDash([1.25,1.25]);c.stroke();c.setLineDash([])
   c.strokeStyle='#91a9b5';c.lineWidth=.18;c.beginPath()
   for(let i=0;i<12;i++)for(let s of [-1,1]){c.moveTo(s*4,-12+i*2.65);c.lineTo(s*9,-12+i*2.65)}
@@ -137,8 +141,8 @@ export class Navigation {
    for(let i=0;i<visible.length;i++){
     const a=visible[i],b=visible[i+1]
     if(!b||!turn(a,b)){const h=at(a,a.len);c.lineTo(h.x,h.z);continue}
-    const corner=at(a,a.len+1.675*turn(a,b)),to=at(b,5.6)
-    if(i||a.len-this.progress>5.6){const h=at(a,a.len-5.6);c.lineTo(h.x,h.z)}
+    const radius=bend(a.to)?9.5:Math.min(7,a.len*.49,b.len*.49),corner=at(a,a.len+1.875*turn(a,b)),to=at(b,radius)
+    if(i||a.len-this.progress>radius){const h=at(a,a.len-radius);c.lineTo(h.x,h.z)}
     c.quadraticCurveTo(corner.x,corner.z,to.x,to.z)
    }
    c.lineWidth=2.45;c.strokeStyle='#143c60';c.stroke();c.lineWidth=1.65;c.strokeStyle='#46ddff';c.stroke()

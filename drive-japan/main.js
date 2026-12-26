@@ -87,7 +87,7 @@ function trace(){
  }}
  v.needsUpdate=true
  }}
-let centered=centerSignal(),cueUntil=0,kick=0
+let centered=centerSignal(),cueUntil=0,kick=0,spring=0,contactHeld=false
 let mouseHold=0,mode=0,quality=1,paused=false,lights=false,guide=false,auto=true,spawn=0,signal='',head=0,tilt=0,drag=null,peek=0,steer=null,turn=null,gas=0,brake=0,keys={},last=0,frame=0,until=0,impact=0,dirty=true
 function msg(s,ms=2100){$('hint').textContent=s;$('hint').hidden=false;until=performance.now()+ms}
 const display=viewport($('view'),r,cam,(w,h,rotate)=>{
@@ -294,7 +294,7 @@ function pause(p){if(brief)return;if(liveLens)lensPreview(false);if(p&&replay){e
  paused=p;release();$('overlay').hidden=!p;last=0;dirty=true}
 function reset(i){
  warningEnd=0;
- zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);centered=centerSignal();cueUntil=kick=0;traffic.reset(car);coach.reset();if(mission<0)nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
+ zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);centered=centerSignal();cueUntil=kick=spring=0;contactHeld=false;traffic.reset(car);coach.reset();if(mission<0)nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
  Array.from($('spawns').children).forEach((b,j)=>b.classList.toggle('on',i===j))
  msg('按住刹车，点 D 前进或 R 倒车',6500)
 }
@@ -429,7 +429,14 @@ function loop(t){
   cueUntil=t+330
   sound.pulse(830,.065,.16,0,510,'triangle')
  }
- kick=Math.max(kick*Math.exp(-dt*13),Math.min(.038,car.contactSpeed*.006))
+ if(car.hit&&!contactHeld)spring+=(car.gear==='R'?-1:1)*Math.min(.86,car.contactSpeed*(car.scrape?.026:.115))
+ contactHeld=car.hit
+ // Damped pitch response with a small settling motion instead of a one-frame jump.
+ for(let left=dt;left>0;left-=1/120){
+  const h=Math.min(left,1/120)
+  spring-=(230*kick+19*spring)*h
+  kick+=spring*h
+ }
  meters+=Math.abs(car.v)*dt
  let event=coach.step(car,traffic,dt,signal)
  if(event){issues++;$('notice').textContent=event+' · 已记录';warningEnd=t+2400}

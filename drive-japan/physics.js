@@ -123,7 +123,7 @@ export class Car {
     this.lateral = this.curvature * vv;
     if (ds && !this._move(ds, this.curvature, obs)) {
       this.hit = true;
-      this.v = this._slid ? v1 * Math.exp(-2.6*h) : 0;
+      this.v = this._slid ? v1 * Math.exp(-this._drag*h) : 0;
       this.accel = this.lateral = this._motor = 0;
     } else {
       this.v = v1;
@@ -188,8 +188,12 @@ export class Car {
       // the projected displacement too, including at inside corners.
       const len=Math.hypot(x,z),nx=x/len,nz=z/len
       const dot=-p.sn*nx-p.cs*nz
-      if(!o.kind && len>.8 && Math.abs(dot)<.53 && Math.max(o.w,o.d)>2){
-        const rest=ds*(1-fraction)*.88
+      const incidence=Math.abs(dot)
+      if(!o.kind && len>.75 && incidence<.82){
+        // Retain tangential speed on shallow contact. Increase friction progressively
+        // as the approach becomes more direct, including on short curb segments.
+        this._drag=.78+11*incidence*incidence
+        const rest=ds*(1-fraction)*(.99-.32*incidence)
         const sx=(-p.sn-dot*nx)*rest,sz=(-p.cs-dot*nz)*rest
         const count=Math.max(1,Math.ceil(Math.abs(rest)/.018))
         for(let j=1;j<=count;j++){
@@ -201,6 +205,16 @@ export class Car {
           this.travel+=rest*(1-dot*dot)/count
           this._slid=true
         }
+      }
+      if(this._slid && incidence>.015 && Math.max(o.w,o.d)>1.2){
+        // Ease the nose parallel to a wall, rotating around the body centre.
+        // A second contact (e.g. a boxed-in rear corner) vetoes that motion.
+        const yaw=this.yaw+clamp(dot*Math.sign(across),-.45,.45)*Math.abs(ds)*.65
+        const sn=Math.sin(yaw),cs=Math.cos(yaw)
+        const pose={sn,cs,cx:this.x-MID*p.sn,cz:this.z-MID*p.cs}
+        let safe=true
+        for(let i=0;i<near.length;i+=2)if(penetration(pose,near[i])>near[i+1]){safe=false;break}
+        if(safe){this.yaw=yaw;this.x=pose.cx+MID*sn;this.z=pose.cz+MID*cs}
       }
       if(speed>=this.contactSpeed)this.scrape=this._slid
     }

@@ -122,5 +122,28 @@ test('glancing static contact slows and slides without crossing wall',()=>{
  assert.ok(c.scrape&&c.hit&&c.contactSide==='右前角')
  const {v,z}=c
  c.step(.2,{},wall)
- assert.ok(c.z<z&&c.v>0&&c.v<v&&c.x<.067)
+ assert.ok(c.z<z&&c.v>0&&c.v<v&&Math.abs(c.yaw)<.15)
+ // The axle moves as the car aligns. Check the outermost corner against the wall.
+ for(let i=0;i<80;i++){
+  assert.ok(c.x-3.3*Math.sin(c.yaw)+.85*Math.cos(c.yaw)<=1.400001)
+  c.step(.01,{},wall)
+ }
+})
+
+import {createWorld} from './world.js'
+test('both traffic trajectories clear scenery around the four perimeter bends',()=>{
+global.document={createElement(){return {getContext(){return new Proxy({canvas:this,createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(t,k)=>t[k]??(()=>{})})}}}}
+let scene=new Scene(),obs=[]
+createWorld(scene,obs)
+let t=new Traffic(scene),car=new Car()
+for(let {lane} of t.cars.slice(0,2)){
+ let count=0
+ for(let s=0;s<lane.L;s+=.35){
+ let {x,z,yaw}=lane.position(s)
+ car.reset(x+1.275*Math.sin(yaw),z+1.275*Math.cos(yaw),yaw)
+ car.gear='D';car.v=3;car.step(.01,{},obs)
+ if(car.hit)count++
+ }
+ assert.equal(count,0)
+}
 })

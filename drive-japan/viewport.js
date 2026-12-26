@@ -7,7 +7,7 @@ export function viewport(canvas,renderer,camera,changed){
   if(!invalid&&t<until)return true
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w<2||h<2){invalid=true;return false}
-  const ratio=Math.min([.8,1.4,2.4][quality],globalThis.devicePixelRatio||1,Math.sqrt(2900000/(w*h)),software?1030/w:Infinity)
+  const ratio=Math.min([.8,1.8,2.7][quality],globalThis.devicePixelRatio||1,Math.sqrt(3200000/(w*h)),software?1030/w:Infinity)
   invalid=false;until=t+250
   const mismatch=canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)
   if(!force&&!mismatch&&width===w&&height===h&&ratio===dpr)return true
