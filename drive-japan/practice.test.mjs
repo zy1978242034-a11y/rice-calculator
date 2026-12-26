@@ -22,7 +22,7 @@ test('position follows and deviating produces reroute',()=>{
  n.step({x:-28,z:-10,yaw:Math.PI});assert.ok(n.recalc>0)
 })
 test('steering center control, full lock, wrap, speed',()=>{
- assert.equal(slide(0,100,180,0,1),3*Math.PI)
+ assert.equal(slide(0,140,180,0,1),3*Math.PI)
  assert.ok(slide(0,30,180,30,1)<slide(0,30,180,1,1))
  assert.ok(Math.abs(spin(0,3.14,-3.14,1))<.01)
 })
@@ -43,8 +43,8 @@ import {pedal} from './steer.js'
 test('low gain keeps parking lock, soft center and symmetric response',()=>{
  for(let g of [.1,.45,1,1.5]){
  assert.equal(slide(0,4,164,0,g,4),0)
- assert.equal(slide(0,82,164,0,g,4),3*Math.PI)
- let old=0;for(let i=0;i<=82;i++){
+ assert.equal(slide(0,128,164,0,g,4),3*Math.PI)
+ let old=0;for(let i=0;i<=128;i++){
  const x=slide(0,i,164,0,g,4)
  assert.ok(x>=old);old=x
  assert.ok(x===-slide(0,-i,164,0,g,4))
@@ -68,4 +68,33 @@ test('70–180 percent focal length, zoom independent of aspect',()=>{
   assert.ok(Math.abs(focal(field(i,aspect))/focal(field(100,aspect))-i/100)<1e-6)
  }
  }
+})
+
+import {releaseWheel} from './steer.js'
+test('fine corrections stay linear across phone sizes and speed reduces steering',()=>{
+ const degrees=r=>r*180/Math.PI
+ for(const width of [116,140,167,200,270]){
+  for(const x of [5,10,15,20,30,40]){
+   const angle=degrees(slide(0,x,width,0,.45,4))
+   assert.ok(Math.abs(angle-(x-4)*.45)<1e-8)
+   assert.ok(slide(0,x,width,40,.45,4)<slide(0,x,width,0,.45,4))
+  }
+  assert.equal(slide(.3,3,width,0,.45,4),.3)
+ }
+})
+test('lifting a finger drops pending lock, only a deliberate center tap returns to zero',()=>{
+ assert.equal(releaseWheel({center:true,moved:false}),0)
+ assert.equal(releaseWheel({center:true,moved:false},true),null)
+ const c=new Car()
+ c.step(.03,{steer:3*Math.PI,gas:0,brake:1},[])
+ const atLift=c.wheel
+ assert.ok(atLift>0)
+ const steer=releaseWheel({center:true,moved:true})
+ assert.equal(steer,null)
+ for(let i=0;i<20;i++)c.step(.016,{steer,gas:0,brake:1},[])
+ assert.equal(c.wheel,atLift)
+})
+test('spin ignores hub crossings and keeps small rim moves proportional',()=>{
+ assert.equal(spin(.7,0,Math.PI,1),.7)
+ assert.ok(Math.abs(spin(0,0,.1,.45)-.0315)<1e-8)
 })

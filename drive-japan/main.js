@@ -7,7 +7,7 @@ import {Coach} from './coach.js'
 import {Traffic} from './traffic.js'
 import {Navigation} from './nav.js'
 import {CarAudio} from './audio.js'
-import {slide,spin,pedal} from './steer.js'
+import {slide,spin,pedal,releaseWheel} from './steer.js'
 import {Soft} from './soft.js'
 import * as T from 'three'
 import {cockpit} from './cockpit.js'
@@ -86,7 +86,7 @@ function trace(){
  }}
  v.needsUpdate=true
  }}
-let catchUp=0,mouseHold=0,mode=0,quality=1,paused=false,lights=false,guide=false,auto=true,spawn=0,signal='',head=0,tilt=0,drag=null,peek=0,steer=null,turn=null,gas=0,brake=0,keys={},last=0,frame=0,until=0,impact=0,dirty=true
+let mouseHold=0,mode=0,quality=1,paused=false,lights=false,guide=false,auto=true,spawn=0,signal='',head=0,tilt=0,drag=null,peek=0,steer=null,turn=null,gas=0,brake=0,keys={},last=0,frame=0,until=0,impact=0,dirty=true
 function msg(s,ms=2100){$('hint').textContent=s;$('hint').hidden=false;until=performance.now()+ms}
 const display=viewport($('view'),r,cam,(w,h,rotate)=>{
  if(rotate){
@@ -162,7 +162,7 @@ function settings(){
   let el=$(name);el.value=name==="lens"?percent:prefs[name];el.nextElementSibling.textContent=el.value+(unit||'%')
   el.disabled=name==='returnRate'&&!auto||name==='dead'&&prefs.spin
  }
- $('sample').textContent=prefs.spin?'手指转动 90°，方向盘约转 '+Math.round(.9*prefs.gain)+'°':'停车时横滑 20 px，方向盘约转 '+Math.round(slide(0,20,$('hand').offsetWidth||164,0,prefs.gain/100,prefs.dead)*180/pi)+'°'
+ $('sample').textContent=prefs.spin?'手指转动 90°，方向盘约转 '+Math.round(spin(0,0,pi/2,prefs.gain/100)*180/pi)+'°':'停车时横滑 20 px，方向盘约转 '+Math.round(slide(0,20,$('hand').offsetWidth||164,0,prefs.gain/100,prefs.dead)*180/pi)+'°'
  sound.mix();dirty=true
  savePreferences()
 }
@@ -335,19 +335,26 @@ for(let [id,d] of [['lookL',1],['lookR',-1]])bind(id,()=>{peek=d;zoom='';if(mode
 function pointer(e,b){let f=b.getBoundingClientRect(),x=e.clientX-f.left-f.width/2,y=e.clientY-f.top-f.height/2;return [Math.atan2(y,x),Math.hypot(x,y)/f.width]}
 bind('hand',(e,b)=>{
  if(turn)return
- let [a,l]=pointer(e,b);turn={a,id:e.pointerId,x:e.clientX,y:e.clientY,w:b.getBoundingClientRect().width,init:car.wheel,center:l<.17,moved:false,spin:prefs.spin};steer=car.wheel
+ let [a,l]=pointer(e,b);turn={a:l<.22?null:a,id:e.pointerId,speed:car.kmh,x:e.clientX,y:e.clientY,w:b.getBoundingClientRect().width,init:car.wheel,center:l<.17,moved:false,spin:prefs.spin};steer=car.wheel
 },(e,b)=>{
  if(turn?.id!==e.pointerId)return
  let dx=e.clientX-turn.x
  if(!turn.moved&&(turn.spin?Math.hypot(dx,e.clientY-turn.y)<3:Math.abs(dx)<=prefs.dead))return
  turn.moved=true
- if(!turn.spin)steer=slide(turn.init,dx,turn.w,car.kmh,prefs.gain/100,prefs.dead)
- else{let [a,l]=pointer(e,b);if(l<.11){turn.a=null;return}
+ if(!turn.spin)steer=slide(turn.init,dx,turn.w,turn.speed,prefs.gain/100,prefs.dead)
+ else{let [a,l]=pointer(e,b);if(l<.22){turn.a=null;return}
  if(turn.center){turn.a=null;turn.center=false}if(turn.a!==null)steer=spin(steer,turn.a,a,prefs.gain/100)
  turn.a=a}
-},e=>{if(turn?.id===e.pointerId){if(turn.moved){catchUp=performance.now()+145;if(steer===0)steer=.00001}
- else steer=turn.center?0:null
- turn=null}})
+},e=>{
+ if(turn?.id!==e.pointerId)return
+ steer=releaseWheel(turn)
+ turn=null
+})
+$('hand').onpointercancel=e=>{
+ if(turn?.id!==e.pointerId)return
+ steer=releaseWheel(turn,true)
+ turn=null
+}
 tapSignal($('centerView'),()=>{
  if(mode)setMode(0)
  drag=null;peek=0;zoom=''
@@ -380,7 +387,7 @@ function loop(t){
  if(replay)playback(dt)
  else if(!paused){
  let dir=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
- if(!turn&&steer!==null&&(steer===0?!car.wheel:t>catchUp))steer=null
+ if(!turn&&steer===0&&!car.wheel)steer=null
  let target=dir?car.wheel+dir*dt*5.5*prefs.gain/100:steer??(auto?null:car.wheel)
  traffic.step(car,dt)
  car.step(dt,{gas:keys.KeyW||keys.ArrowUp?.68:gas,brake:keys.KeyS||keys.ArrowDown||keys.Space||mouseHold>performance.now()?1:brake,steer:target},obs.concat(traffic.obstacles))
