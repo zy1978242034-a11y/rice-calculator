@@ -81,3 +81,20 @@ test('each itinerary advances in order, skipping neither checkpoints nor the par
   assert.equal(n.index,-1)
  }
 })
+test('density combinations match rendered and physical participants and restore on replay',()=>{
+ const t=new Traffic(new Scene()),c={x:0,z:0,yaw:0,v:0}
+ const before=t.snapshot()
+ for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+  t.setDensity(a,b,c)
+  const cars=[6,10,14][a],people=[8,13,18][b]
+  assert.equal(t.cars.length,cars)
+  assert.equal(t.people.length,people)
+  assert.equal(t.people.filter(x=>x.cross).length,2+b)
+  assert.equal(t.obstacles.length,cars+people)
+  for(const agent of [...t.fleet,...t.walkers])assert.equal(agent.obj.visible,t.obstacles.includes(agent.box))
+  for(let i=0;i<20;i++)t.step(c,.05)
+  const after=t.snapshot()
+  t.restore(before);assert.deepEqual(t.snapshot(),before)
+  t.restore(after);assert.deepEqual(t.snapshot(),after)
+ }
+})

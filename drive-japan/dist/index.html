@@ -59,13 +59,14 @@ small{font:500 11px Arial;color:#c8d5df}
 <div id="trip"></div><p id="details"></p><p id="goal"></p>
 <div class="row"><button id="free">自由驾驶</button><button id="again">换个任务</button><button id="startTrip" class="on">开始驾驶 →</button></div>
 </section></div>
-<div id="overlay" hidden><section class="card"><header><h2>Drive Japan　<small>04.6　/　路上練習</small></h2><button id="resume" class="on">继续驾驶　▶</button></header>
+<div id="overlay" hidden><section class="card"><header><h2>Drive Japan　<small>04.7　/　路上練習</small></h2><button id="resume" class="on">继续驾驶　▶</button></header>
 <div id="tabs" class="row"><button data-id="navigation">目的地</button><button data-id="control">驾驶设置</button><button data-id="report">本次复盘 <span id="count">0</span></button><button data-id="help">操作说明</button></div>
 <section id="navigation"><canvas id="map" width="512" height="300"></canvas><div id="choice"><button id="taskList">开始驾驶任务</button><button id="north">地图 · 车头朝上</button><p id="info"></p><div id="dest" class="row"></div><p>更换练习起点会重置车辆</p><div id="spawns" class="row"></div></div></section>
 <section id="control" hidden>
 <div class="rail"><div id="options">
 <button data-page="steering">方向盘</button>
 <button data-page="pedal">踏板与车辆</button>
+<button data-page="density">路况难度</button>
 <button data-page="camera">视角与画质</button>
 <button data-page="audio">声音</button></div><button id="default">还原全部设置</button></div>
 <div class="fields">
@@ -73,7 +74,12 @@ small{font:500 11px Arial;color:#c8d5df}
 <div class="row"><button id="style"></button><button id="hold"></button><button id="center">方向回正</button></div>
 <p id="sample"></p></div>
 <div id="pedal" hidden><div class="sliders"></div><div class="row"><button id="lights">近光灯</button></div><p>降低灵敏度可让轻踩更平缓。踩到底仍能达到最大力度。</p></div>
-<div id="camera" hidden><div class="sliders"></div><div class="row"><button id="preview" class="on">实时预览缩放</button><button id="standard">恢复 100%</button><button id="quality"></button></div></div>
+<div id="density" hidden>
+<strong>车流量</strong><div class="row" id="carLevel" role="group" aria-label="车流量"></div>
+<strong>行人数量</strong><div class="row" id="personLevel" role="group" aria-label="行人数量"></div>
+<p>两项可单独设置。简单模式下行人过街间隔更长。调整时会重新布置所选对象，保留当前任务进度。</p>
+</div>
+<div id="camera" hidden><div class="sliders"></div><div class="row"><button id="viewAuto"></button><button id="preview" class="on">实时预览缩放</button><button id="standard">恢复 100%</button><button id="quality"></button></div></div>
 <div id="audio" hidden><div class="sliders"></div><div class="row"><button id="sound"></button><button id="reverse"></button><button id="listen">▶ 试听</button></div><p id="feedback">首次触摸启动音频，暂停驾驶时环境声会淡出。</p></div>
 </div>
 </section>

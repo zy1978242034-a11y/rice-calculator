@@ -111,6 +111,7 @@ function overlaps(a,b){
  }
  return true
 }
+export const carCounts=[6,10,14],personCounts=[8,13,18]
 export class Traffic{
  constructor(scene){
    this.cars=[0xf0f2ee,0xb03333,0x43798b,0x393d55,0xf2c965,0x98a5af,0x3b5144,0x7b8490,0xb3c4cc,0xe7e2d6,0x933b43,0x365380,0x3a404c,0xd0b492].map((color,i)=>{
@@ -130,16 +131,34 @@ export class Traffic{
      row.obj.scale.setScalar(.92+.04*(i%5))
      scene.add(row.obj);return row
    })
-   this.obstacles=[...this.cars,...this.people].map(a=>a.box)
+   this.fleet=this.cars
+   this.walkers=this.people
+   this.selectDensity(2,2)
    this.reset({x:0,z:0,yaw:0})
  }
- reset(car){
-   this.cars.forEach((a,i)=>{
-     a.s=6+Math.floor(i/2)*a.lane.L/7+(i%2)*24
+ selectDensity(cars,people){
+   this.carLevel=cars;this.personLevel=people
+   this.cars=this.fleet.slice(0,carCounts[cars])
+   // Keep pedestrians on both northern and southern crossings even on easy.
+   const order=[0,4,2,3,6,10,14,16,1,7,11,15,17,5,8,9,12,13]
+   this.people=this.walkers.filter((_,i)=>order.indexOf(i)<personCounts[people])
+   for(const a of this.fleet)a.obj.visible=this.cars.includes(a)
+   for(const p of this.walkers)p.obj.visible=this.people.includes(p)
+   this.obstacles=[...this.cars,...this.people].map(a=>a.box)
+ }
+ setDensity(cars,people,car){
+   const changeCars=cars!==this.carLevel,changePeople=people!==this.personLevel
+   if(!changeCars&&!changePeople)return
+   this.selectDensity(cars,people)
+   this.reset(car,changeCars,changePeople)
+ }
+ reset(car,resetCars=true,resetPeople=true){
+   if(resetCars)this.cars.forEach((a,i)=>{
+     a.s=6+Math.floor(i/2)*a.lane.L/(this.cars.length/2)+(i%2)*24
      while(Math.hypot(a.lane.position(a.s).x-car.x,a.lane.position(a.s).z-car.z)<11)a.s+=8
      a.v=4;a.braking=false;this._showCar(a)
    })
-   this.people.forEach((p,i)=>{
+   if(resetPeople)this.people.forEach((p,i)=>{
      p.direction=i%2?-1:1
      p.pos=p.cross?(p.direction>0?p.lo:p.hi):p.lo+(p.hi-p.lo)*((i*13)%19)/19
      p.wait=p.cross?1.4+(i*2.8)%7:0;p.phase=0;p.moving=false
@@ -182,7 +201,7 @@ export class Traffic{
      if(p.moving){
        const end=p.direction>0?p.hi:p.lo
        p.phase+=p.speed*dt*5.25;p.pos=next
-       if(p.direction*(next-end)>=0){p.pos=end;p.direction*=-1;p.wait=p.cross?7.5:4;p.moving=false}
+       if(p.direction*(next-end)>=0){p.pos=end;p.direction*=-1;p.wait=p.cross?[14,10,7.5][this.personLevel]:4;p.moving=false}
      }
      this._showPerson(p)
    }
@@ -213,9 +232,11 @@ export class Traffic{
    }
  }
  snapshot(){
-   return [...this.cars.map(a=>[a.s,a.v,a.braking]),...this.people.map(p=>[p.pos,p.direction,p.wait,p.phase,p.moving])]
+   return [...this.cars.map(a=>[a.s,a.v,a.braking]),...this.people.map(p=>[p.pos,p.direction,p.wait,p.phase,p.moving]),[this.carLevel,this.personLevel]]
  }
  restore(state){
+   const [cars,people]=state.at(-1)
+   if(cars!==this.carLevel||people!==this.personLevel)this.selectDensity(cars,people)
    this.cars.forEach((a,i)=>{[a.s,a.v,a.braking]=state[i];this._showCar(a)})
    this.people.forEach((p,i)=>{[p.pos,p.direction,p.wait,p.phase,p.moving]=state[this.cars.length+i];this._showPerson(p)})
  }

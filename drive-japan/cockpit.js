@@ -25,7 +25,7 @@ function bake(root,parts){
  root.add(new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.75})))
 }
 export function cockpit(tex){
- const group=new T.Group(),fixed=[],rotating=[],rim=new T.Group(),paints=new Map()
+ const group=new T.Group(),fixed=[],rotating=[],selectorParts=[],selector=new T.Group(),rim=new T.Group(),paints=new Map()
  const ink=0x11151b,black=0x06090e,gray=0x303743,leather=0x202630,silver=0x86929f,chrome=0xb7c3cc
  function parent(x,y,z,ry=0,rx=0,root=group){
   let obj=new T.Group();obj.position.set(x,y,z);obj.rotation.set(rx,ry,0,'YXZ');root.add(obj);return obj
@@ -33,7 +33,7 @@ export function cockpit(tex){
  function put(g,c,x,y,z,par=group){
   if(!paints.has(c))paints.set(c,new T.MeshLambertMaterial({color:c}))
   let obj=new T.Mesh(g,paints.get(c))
-  obj.position.set(x,y,z);par.add(obj);(par===rim?rotating:fixed).push(obj);return obj
+  obj.position.set(x,y,z);par.add(obj);(par===rim?rotating:par===selector?selectorParts:fixed).push(obj);return obj
  }
  function box(x,y,z,w,h,d,c,r=0,p=group){return put(r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),c,x,y,z,p)}
  function screen(x,y,z,w,h,map,p=group){
@@ -63,6 +63,46 @@ export function cockpit(tex){
  box(0,.813,-1.788,1.609,.005,.007,chrome)
  box(0,.784,-1.786,1.63,.008,.011,0x476271)
  box(0,.58,-1.905,1.54,.283,.23,ink,.055)
+ // A closed footwell and bulkhead keep the road below the cabin.
+ box(0,.233,-.753,1.59,.102,2.55,ink,.014)
+ box(0,.42,-1.968,1.59,.403,.154,black,.026)
+ box(0,.48,.434,1.59,.51,.153,leather,.04)
+ for(const s of [-1,1]){
+  box(s*.733,.376,-1.693,.128,.31,.637,ink,.026)
+  box(s*.393,.289,-1.523,.451,.011,.641,black,.005)
+  for(let j=-4;j<=4;j++)box(s*.393+j*.044,.296,-1.51,.006,.004,.443,ink)
+  // Seat rails, cushions, bolsters and piping.
+  box(s*.389,.359,-.905,.427,.151,.541,black,.018)
+  box(s*.389,.463,-.933,.464,.139,.564,leather,.054)
+  box(s*.389,.525,-.939,.316,.031,.456,gray,.015)
+  for(const side of [-1,1]){
+   box(s*.389+side*.192,.527,-.91,.093,.109,.501,leather,.044)
+   box(s*.389+side*.15,.544,-.92,.004,.006,.387,0x53606b,.002)
+  }
+  box(s*.417,.561,.084,.552,.158,.503,leather,.061)
+  box(s*.411,.834,.313,.57,.516,.148,leather,.06)
+  box(s*.412,.996,.28,.25,.17,.12,ink,.04)
+ }
+ box(0,.656,.082,.323,.065,.471,leather,.03)
+ box(0,.879,.325,.309,.386,.13,gray,.043)
+ // Continuous centre tunnel, selector surround and arm rest.
+ box(0,.387,-1.137,.293,.239,1.389,leather,.048)
+ box(0,.491,-1.684,.287,.207,.239,ink,.038)
+ box(0,.514,-1.393,.239,.024,.324,silver,.011)
+ box(0,.526,-1.393,.226,.014,.312,black,.006)
+ box(.023,.535,-1.404,.025,.008,.189,gray,.003)
+ group.add(selector)
+ box(.023,.573,0,.025,.083,.032,silver,.009,selector)
+ box(.023,.625,0,.078,.073,.102,leather,.031,selector)
+ box(.023,.655,0,.053,.017,.072,gray,.008,selector)
+ for(let i=0;i<4;i++)box(-.048,.536,-1.478+i*.045,.022,.004,.008,silver)
+ box(-.048,.54,0,.025,.005,.012,0x9de3cf,0,selector)
+ box(0,.55,-.869,.258,.136,.472,leather,.043)
+ box(0,.609,-.869,.244,.035,.449,gray,.016)
+ for(const [x,w,h] of [[.318,.139,.081],[.513,.077,.134]]){
+  box(x,.408,-1.827,w,h,.037,black,.01).rotation.x=-.31
+  for(let i=-2;i<=2;i++)box(x+i*w*.16,.408,-1.806,.006,h*.79,.005,gray,.002).rotation.x=-.31
+ }
  // Centre stack
  let stack=parent(-.008,.739,-1.794,.27,-.19)
  box(0,-.059,0,.33,.266,.083,leather,.026,stack)
@@ -105,9 +145,21 @@ export function cockpit(tex){
   box(s*.402,1.173,-.614,.267,.244,.139,gray,.047)
   for(let i of [-1,1])box(s*.402+i*.052,1.078,-.618,.011,.158,.011,silver)
  }
- box(0,1.537,-.612,1.68,.109,2.147,gray,.04)
+ box(0,1.537,-.58,1.68,.109,2.37,gray,.035)
+ box(0,1.471,-1.73,1.57,.075,.129,leather,.022)
+ box(0,1.474,.495,1.54,.094,.125,leather,.021)
+ for(const s of [-1,1]){
+  box(s*.764,1.451,-.599,.112,.105,2.312,leather,.026)
+  box(s*.391,1.457,-1.596,.512,.033,.197,0x555c64,.016)
+  box(s*.777,1.137,.465,.151,.765,.174,gray,.039)
+  box(s*.781,.84,.435,.126,.083,.226,ink,.016)
+  box(s*.809,.894,s<0?-1.847:-1.908,.123,.148,.104,black,.019)
+ }
+ box(0,1.464,-1.382,.193,.052,.232,leather,.018)
+ for(const s of [-1,1])box(s*.044,1.436,-1.405,.066,.009,.102,0xbfc1bc,.004)
+ box(0,1.436,-1.893,.043,.042,.37,ink,.009).rotation.x=.106
  box(0,.685,.562,1.62,.43,.25,ink)
- box(0,1.457,-2.107,.029,.224,.049,ink,.01).rotation.x=-.42
+ box(.009,1.41,-2.092,.03,.107,.042,ink,.009).rotation.x=-.36
  function mirror(key,x,y,z,w,h,angle){
   let p=parent(x,y,z,angle)
   box(0,0,0,w+.028,h+.03,.049,black,.024,p)
@@ -116,7 +168,7 @@ export function cockpit(tex){
  }
  mirror('center',.027,1.357,-2.062,.29,.082,.242)
  for(let s of [-1,1]){
-  box(s*.837,.943,s<0?-1.847:-1.909,.23,.082,.101,ink,.021)
+  box(s*.847,.946,s<0?-1.847:-1.909,.211,.078,.106,ink,.021)
   mirror(s<0?'left':'right',s*.933,1.048,s<0?-1.838:-1.943,.19,.113,s<0?.886:-.444)
  }
  // Digital binnacle with stepped sunshield
@@ -162,10 +214,12 @@ export function cockpit(tex){
  put(new T.TorusGeometry(.022,.002,6,28),silver,0,.003,.04,rim).scale.y=.638
  for(let s of [-1,1])box(s*.005,.003,.04,.003,.016,.003,chrome,0,rim).rotation.z=-s*.71
  box(0,.17,0,.006,.037,.037,0xb5c7cd,.003,rim)
- bake(group,fixed);bake(rim,rotating)
+ bake(group,fixed);bake(rim,rotating);bake(selector,selectorParts)
+ selector.position.z=-1.478
  let last='',stamp=-1,lastIndex=-2
  function update(car,flash,time,nav){
   rim.rotation.z=-car.wheel
+  selector.position.z=-1.478+.045*Math.max(0,'PRND'.indexOf(car.gear))
   let speed=Math.round(car.kmh),k=[speed,car.gear,flash,car.park,Math.round(car.accel)].join()
   if(last!==k){
    last=k

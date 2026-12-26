@@ -1,11 +1,11 @@
-import {steeringMode} from './preferences.js'
-import {moveView,viewAngles} from './view.js'
+import {steeringMode,steeringGain} from './preferences.js'
+import {moveView,viewAngles,returnAngles} from './view.js'
 import {mirrors} from './mirrors.js'
 import {routes,reached,tapSignal} from './mission.js'
 import {viewport,watch} from './viewport.js'
 import {field,magnification} from './lens.js'
 import {Coach} from './coach.js'
-import {Traffic} from './traffic.js'
+import {Traffic,carCounts,personCounts} from './traffic.js'
 import {Navigation} from './nav.js'
 import {CarAudio} from './audio.js'
 import {slide,spin,pedal,releaseWheel} from './steer.js'
@@ -99,7 +99,7 @@ const display=viewport($('view'),r,cam,(w,h,rotate)=>{
 function size(){display.invalidate();dirty=true}
 const traffic=new Traffic(scene),coach=new Coach(),nav=new Navigation()
 nav.select(0)
-const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:45,seat:0,pitch:12,fov:field(65),steeringVersion:1,spin:true,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
+const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:100,gainVersion:1,viewAuto:true,carLevel:0,personLevel:0,seat:0,pitch:12,fov:field(65),steeringVersion:1,spin:true,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
 let prefs={...defaults}
 try{
  const saved=JSON.parse(localStorage.getItem('jp3'))
@@ -107,13 +107,21 @@ try{
  for(const k in defaults)if(typeof old[k]===typeof defaults[k])prefs[k]=old[k]
  prefs.spin=steeringMode(old)
  if(!old.wideVersion){prefs.fov=defaults.fov;prefs.offset=defaults.offset}
- if(!saved)prefs.gain=45
+ prefs.gain=steeringGain(old)
+ for(const name of ['carLevel','personLevel'])if(![0,1,2].includes(prefs[name]))prefs[name]=0
 }catch{}
+let returning=null
+if(prefs.viewAuto)prefs.yawView=prefs.pitchView=0
 head=prefs.yawView;tilt=prefs.pitchView
+function startReturn(){
+ if(!prefs.viewAuto)return
+ returning={h:head,t:tilt,at:performance.now()}
+ prefs.yawView=prefs.pitchView=0
+}
 const sound=new CarAudio(()=>prefs)
 for(let type of ['touchend','pointerdown','click','keydown'])window.addEventListener(type,()=>sound.unlock(),{capture:true,passive:true})
 const ranges=[
- ['gain','方向盘灵敏度',10,150,'steering'],['dead','横滑死区',0,14,'steering',' px'],['returnRate','自动回正速度',25,175,'steering'],
+ ['gain','方向盘灵敏度',10,150,'steering','%'],['dead','横滑死区',0,14,'steering',' px'],['returnRate','自动回正速度',25,175,'steering'],
  ['throttle','油门灵敏度',40,140,'pedal'],['stop','刹车灵敏度',50,140,'pedal'],
  ['offset','视线左偏',0,14,'camera','°'],['lens','第一视角缩放',60,180,'camera'],['seat','驾驶座高度',-6,9,'camera',' cm'],['pitch','视线俯角',6,20,'camera','°'],['look','转头灵敏度',30,150,'camera'],['shake','车身晃动',0,150,'camera'],
  ['volume','总音量',0,100,'audio'],['engine','发动机',0,100,'audio'],['road','轮胎与风噪',0,100,'audio'],['cues','车内提示音',0,100,'audio']
@@ -145,6 +153,15 @@ $('zoomLive').oninput=e=>setLens(e.target.value)
 for(let b of $('lensPanel').querySelectorAll('[data-scale]'))b.onclick=()=>setLens(b.dataset.scale)
 $('standard').onclick=()=>setLens(100)
 function settings(){
+ traffic.setDensity(prefs.carLevel,prefs.personLevel,car)
+ for(const key of ['carLevel','personLevel']){
+  for(const b of $(key).children){
+   const active=+b.value===prefs[key]
+   b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))
+  }
+ }
+ $('viewAuto').textContent=prefs.viewAuto?'视角回正 · 自动 1.5 秒':'视角回正 · 手动'
+ $('viewAuto').classList.toggle('on',prefs.viewAuto)
  const percent=magnification(prefs.fov)
  $('zoomLive').value=percent
  $('mag').textContent=percent+'% · '+Math.round(prefs.fov)+'°'
@@ -177,6 +194,20 @@ function choose(id){
  }
 }
 for(let b of $('options').children)b.onclick=()=>choose(b.dataset.page)
+for(const [key,counts,unit] of [['carLevel',carCounts,'辆'],['personLevel',personCounts,'人']]){
+ counts.forEach((count,i)=>{
+  const b=document.createElement('button')
+  b.value=i;b.textContent=['简单','标准','繁忙'][i]+' · '+count+unit
+  b.onclick=()=>{prefs[key]=i;settings()}
+  $(key).appendChild(b)
+ })
+}
+$('viewAuto').onclick=()=>{
+ prefs.viewAuto=!prefs.viewAuto
+ if(prefs.viewAuto)startReturn()
+ else{returning=null;prefs.yawView=head;prefs.pitchView=tilt}
+ settings()
+}
 $('style').onclick=()=>{prefs.spin=!prefs.spin;settings()}
 $('sound').onclick=()=>{prefs.sound=!prefs.sound;settings();if(prefs.sound)sound.test();else sound.quiet()}
 $('reverse').onclick=()=>{prefs.reverse=!prefs.reverse;settings();if(prefs.reverse)sound.pulse(886,.32,.16)}
@@ -185,7 +216,7 @@ $('listen').onclick=()=>{
  const status=()=>{$('feedback').textContent=!prefs.sound||prefs.volume===0?'请先开启声音并调高总音量':sound.c?.state==='running'?'试听中 · 如听不到，请检查设备媒体音量':'音频尚未启动，请再次点击试听'}
  status();setTimeout(status,250)
 }
-$('default').onclick=()=>{prefs={...defaults};direction();settings();size();sound.unlock();$('feedback').textContent=''}
+$('default').onclick=()=>{prefs={...defaults};head=tilt=0;returning=null;direction();settings();size();sound.unlock();$('feedback').textContent=''}
 choose('steering')
 settings()
 function tab(name){
@@ -241,7 +272,7 @@ function end(retry){
  if(!replay)return
  if(!retry)apply(replay.restore)
  setMode(replay.mode);replay=null;$('review').hidden=true;$('ui').hidden=false
- if(retry){meters=issues=startedAt=0;coach.reset();car.hit=false;impact=0}
+ if(retry){traffic.setDensity(prefs.carLevel,prefs.personLevel,car);meters=issues=startedAt=0;coach.reset();car.hit=false;impact=0}
  nav.edge=null;pause(true);tab(retry?'control':'report')
  if(retry)msg('已恢复至所选时刻，继续驾驶即可重练',4000)
 }
@@ -254,7 +285,7 @@ $('retry').onclick=()=>end(true)
 
 watch($('view'),display,size)
 const pedals={}
-function release(){mouseHold=0;gas=brake=0;steer=turn=drag=null;peek=0;keys={};for(let id of ['brake','gas']){pedals[id]=null;$(id).style.setProperty('--val','0%')}}
+function release(){if(drag||peek)startReturn();mouseHold=0;gas=brake=0;steer=turn=drag=null;peek=0;keys={};for(let id of ['brake','gas']){pedals[id]=null;$(id).style.setProperty('--val','0%')}}
 function pause(p){if(brief)return;if(liveLens)lensPreview(false);if(p&&replay){end(false);return}
  if(p){sound.quiet();map();report();tab('control');$('feedback').textContent='首次触摸启动音频，暂停驾驶时环境声会淡出。';document.querySelector('.card').scrollTop=0}
  paused=p;release();$('overlay').hidden=!p;last=0;dirty=true}
@@ -333,7 +364,7 @@ for(let id of ['brake','gas']){
  b.style.setProperty('--val',v*100+'%')}
  bind(id,(e,b)=>{pedals[id]=e.pointerId;press(e,b)},press,(e,b)=>{if(pedals[id]!==e.pointerId)return;pedals[id]=null;if(id==='brake'){brake=0;if(e.pointerType==='mouse'&&car.kmh<.4){mouseHold=performance.now()+3000;msg('制动保持 3 秒 · 点击挡位换挡',3000)}}else gas=0;b.style.setProperty('--val','0%')})
 }
-for(let [id,d] of [['lookL',1],['lookR',-1]])bind(id,()=>{peek=d;zoom='';if(mode){mode=0;$('mode').textContent='俯视';dirty=true}},()=>{},()=>peek=0)
+for(let [id,d] of [['lookL',1],['lookR',-1]])bind(id,()=>{if(drag)return;returning=null;peek=d;zoom='';if(mode){mode=0;$('mode').textContent='俯视';dirty=true}},()=>{},()=>{if(peek===d){peek=0;startReturn()}})
 function pointer(e,b){let f=b.getBoundingClientRect(),x=e.clientX-f.left-f.width/2,y=e.clientY-f.top-f.height/2;return [Math.atan2(y,x),Math.hypot(x,y)/f.width]}
 bind('hand',(e,b)=>{
  if(turn)return
@@ -359,7 +390,7 @@ $('hand').onpointercancel=e=>{
 }
 tapSignal($('centerView'),()=>{
  if(mode)setMode(0)
- drag=null;peek=0;zoom=''
+ returning=null;drag=null;peek=0;zoom=''
  head=tilt=prefs.yawView=prefs.pitchView=0
  dirty=true;savePreferences()
 })
@@ -369,12 +400,12 @@ bind('view',e=>{
 },e=>{
  if(drag?.id!==e.pointerId)return
  moveView(drag,e,display,prefs)
- if(drag.moved){head=prefs.yawView;tilt=prefs.pitchView;dirty=true}
+ if(drag.moved){returning=null;head=prefs.yawView;tilt=prefs.pitchView}
 },e=>{
  if(drag?.id!==e.pointerId)return
  const start=drag
  drag=null
- if(start.moved)savePreferences()
+ if(start.moved){startReturn();savePreferences()}
  else if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<7)magnify(e)
 })
 window.onkeydown=e=>{if(brief)return;if(e.code==='Space')e.preventDefault();if(e.repeat)return;if(replay){if(e.code==='Escape')end(false);return}if(e.code==='Escape')return liveLens?lensPreview(false):pause(!paused);if(paused)return;keys[e.code]=true;if(/^Digit[1234]$/.test(e.code))shift('PRND'[+e.key-1]);if(e.code==='KeyV')$('cam').click()}
@@ -409,7 +440,12 @@ function loop(t){
  }
  $('route').textContent=nav.index===-1?'⌖ 选择目的地':nav.text
  $('gear').textContent=car.gear
- if(!drag){[head,tilt]=viewAngles(prefs,peek,head,tilt,dt)}
+ if(!drag){
+  if(returning){
+   ;[head,tilt]=returnAngles(returning,t)
+   if(t-returning.at>=1500)returning=null
+  }else [head,tilt]=viewAngles(prefs,peek,head,tilt,dt)
+ }
  let flash=(t-blinkStart+780)%780<410?signal:''
  if(!paused&&(!replay||replay.playing))sound.update(car,flash)
  else sound.quiet()

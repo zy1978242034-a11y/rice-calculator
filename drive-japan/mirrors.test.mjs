@@ -47,3 +47,13 @@ test('landscape cockpit has three unobstructed mirrors with matching projected p
   assert.ok(Math.abs(ratio/spec.at(-1)-1)<.05)
  }
 })
+test('floor and bulkhead cover the footwells and space under seats at both eye heights',()=>{
+ global.document={createElement:()=>({getContext:()=>({})})}
+ const root=cockpit({left:null,right:null,center:null}).group
+ root.updateMatrixWorld(true)
+ const ray=new T.Raycaster()
+ for(const h of [1.13,1.28])for(let x=-.73;x<.74;x+=.08)for(let z=-1.94;z<.48;z+=.08){
+  ray.set(new T.Vector3(.3,h,-1.18),new T.Vector3(x-.3,.24-h,z+1.18).normalize())
+  assert.ok(ray.intersectObject(root,true).length>0)
+ }
+})
