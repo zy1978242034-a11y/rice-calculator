@@ -8,7 +8,7 @@ import {Coach} from './coach.js'
 import {Traffic,carCounts,personCounts} from './traffic.js'
 import {Navigation} from './nav.js'
 import {CarAudio} from './audio.js'
-import {slide,spin,pedal,releaseWheel} from './steer.js'
+import {slide,spin,pedal,releaseWheel,grip,rotateGrip,centerSignal} from './steer.js'
 import {Soft} from './soft.js'
 import * as T from 'three'
 import {cockpit} from './cockpit.js'
@@ -87,6 +87,7 @@ function trace(){
  }}
  v.needsUpdate=true
  }}
+let centered=centerSignal(),cueUntil=0,kick=0
 let mouseHold=0,mode=0,quality=1,paused=false,lights=false,guide=false,auto=true,spawn=0,signal='',head=0,tilt=0,drag=null,peek=0,steer=null,turn=null,gas=0,brake=0,keys={},last=0,frame=0,until=0,impact=0,dirty=true
 function msg(s,ms=2100){$('hint').textContent=s;$('hint').hidden=false;until=performance.now()+ms}
 const display=viewport($('view'),r,cam,(w,h,rotate)=>{
@@ -99,12 +100,13 @@ const display=viewport($('view'),r,cam,(w,h,rotate)=>{
 function size(){display.invalidate();dirty=true}
 const traffic=new Traffic(scene),coach=new Coach(),nav=new Navigation()
 nav.select(0)
-const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:100,gainVersion:1,viewAuto:true,carLevel:0,personLevel:0,seat:0,pitch:12,fov:field(65),steeringVersion:1,spin:true,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
+const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:100,gainVersion:1,viewAuto:false,viewVersion:2,centerCue:true,carLevel:0,personLevel:0,seat:0,pitch:12,fov:field(65),steeringVersion:1,spin:true,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
 let prefs={...defaults}
 try{
  const saved=JSON.parse(localStorage.getItem('jp3'))
  const old=saved||JSON.parse(localStorage.getItem('drive2'))||{}
  for(const k in defaults)if(typeof old[k]===typeof defaults[k])prefs[k]=old[k]
+ if(old.viewVersion!==2)prefs.viewAuto=false
  prefs.spin=steeringMode(old)
  if(!old.wideVersion){prefs.fov=defaults.fov;prefs.offset=defaults.offset}
  prefs.gain=steeringGain(old)
@@ -171,6 +173,7 @@ function settings(){
  car.returnRate=prefs.returnRate/100
  quality=prefs.quality
  $('quality').textContent='画质 · '+['省电','标准','高清'][quality]
+ $('centerCue').textContent='回正提示 · '+(prefs.centerCue?'开':'关')
  $('hold').textContent='自动回正 · '+(auto?'开':'关')
  $('style').textContent=prefs.spin?'转向 · 旋转':'转向 · 横滑'
  $('hand').dataset.mode=prefs.spin?'旋转':'↔'
@@ -291,7 +294,7 @@ function pause(p){if(brief)return;if(liveLens)lensPreview(false);if(p&&replay){e
  paused=p;release();$('overlay').hidden=!p;last=0;dirty=true}
 function reset(i){
  warningEnd=0;
- zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);traffic.reset(car);coach.reset();if(mission<0)nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
+ zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);centered=centerSignal();cueUntil=kick=0;traffic.reset(car);coach.reset();if(mission<0)nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
  Array.from($('spawns').children).forEach((b,j)=>b.classList.toggle('on',i===j))
  msg('按住刹车，点 D 前进或 R 倒车',6500)
 }
@@ -341,6 +344,7 @@ $('cam').onclick=()=>{zoom='';mode=(mode+1)%3;$('mode').textContent=['俯视','�
 $('restart').onclick=()=>mission>=0?loadTrip(mission):reset(spawn)
 $('menu').onclick=()=>pause(true);$('resume').onclick=()=>pause(false)
 $('quality').onclick=()=>{prefs.quality=(quality+1)%3;settings();size()}
+$('centerCue').onclick=()=>{prefs.centerCue=!prefs.centerCue;settings()}
 $('hold').onclick=()=>{prefs.auto=!auto;settings()}
 $('lights').onclick=()=>{$('lights').classList.toggle('on',lights=!lights)}
 $('center').onclick=()=>{pause(false);steer=0}
@@ -365,28 +369,25 @@ for(let id of ['brake','gas']){
  bind(id,(e,b)=>{pedals[id]=e.pointerId;press(e,b)},press,(e,b)=>{if(pedals[id]!==e.pointerId)return;pedals[id]=null;if(id==='brake'){brake=0;if(e.pointerType==='mouse'&&car.kmh<.4){mouseHold=performance.now()+3000;msg('制动保持 3 秒 · 点击挡位换挡',3000)}}else gas=0;b.style.setProperty('--val','0%')})
 }
 for(let [id,d] of [['lookL',1],['lookR',-1]])bind(id,()=>{if(drag)return;returning=null;peek=d;zoom='';if(mode){mode=0;$('mode').textContent='俯视';dirty=true}},()=>{},()=>{if(peek===d){peek=0;startReturn()}})
-function pointer(e,b){let f=b.getBoundingClientRect(),x=e.clientX-f.left-f.width/2,y=e.clientY-f.top-f.height/2;return [Math.atan2(y,x),Math.hypot(x,y)/f.width]}
-bind('hand',(e,b)=>{
- if(turn)return
- let [a,l]=pointer(e,b);turn={a:l<.22?null:a,id:e.pointerId,speed:car.kmh,x:e.clientX,y:e.clientY,w:b.getBoundingClientRect().width,init:car.wheel,center:l<.17,moved:false,spin:prefs.spin};steer=car.wheel
-},(e,b)=>{
- if(turn?.id!==e.pointerId)return
- let dx=e.clientX-turn.x
- if(!turn.moved&&(turn.spin?Math.hypot(dx,e.clientY-turn.y)<3:Math.abs(dx)<=prefs.dead))return
- turn.moved=true
- if(!turn.spin)steer=slide(turn.init,dx,turn.w,turn.speed,prefs.gain/100,prefs.dead)
- else{let [a,l]=pointer(e,b);if(l<.22){turn.a=null;return}
- if(turn.center){turn.a=null;turn.center=false}if(turn.a!==null)steer=spin(steer,turn.a,a,prefs.gain/100)
- turn.a=a}
-},e=>{
- if(turn?.id!==e.pointerId)return
- steer=releaseWheel(turn)
- turn=null
-})
-$('hand').onpointercancel=e=>{
- if(turn?.id!==e.pointerId)return
- steer=releaseWheel(turn,true)
- turn=null
+
+for(const id of ['hand','gripZone']){
+ bind(id,e=>{
+  if(turn||paused||replay)return
+  const start=grip(e.clientX,e.clientY,$('hand').getBoundingClientRect())
+  turn={...start,id:e.pointerId,speed:car.kmh,x:e.clientX,y:e.clientY,init:car.wheel,moved:false,spin:prefs.spin,raw:car.wheel}
+  steer=car.wheel
+ },e=>{
+  if(turn?.id!==e.pointerId)return
+  const dx=e.clientX-turn.x
+  if(!turn.moved&&(turn.spin?Math.hypot(dx,e.clientY-turn.y)<3:Math.abs(dx)<=prefs.dead))return
+  turn.moved=true
+  turn.raw=turn.spin?rotateGrip(turn,e.clientX,e.clientY,turn.raw,prefs.gain/100):slide(turn.init,dx,turn.w,turn.speed,prefs.gain/100,prefs.dead)
+  steer=Math.abs(turn.raw)<.026?0:turn.raw
+ },e=>{
+  if(turn?.id!==e.pointerId)return
+  steer=releaseWheel(turn);turn=null
+ })
+ $(id).onpointercancel=e=>{if(turn?.id===e.pointerId){steer=turn=null}}
 }
 tapSignal($('centerView'),()=>{
  if(mode)setMode(0)
@@ -424,11 +425,16 @@ function loop(t){
  let target=dir?car.wheel+dir*dt*5.5*prefs.gain/100:steer??(auto?null:car.wheel)
  traffic.step(car,dt)
  car.step(dt,{gas:keys.KeyW||keys.ArrowUp?.68:gas,brake:keys.KeyS||keys.ArrowDown||keys.Space||mouseHold>performance.now()?1:brake,steer:target},obs.concat(traffic.obstacles))
+ if(centered(car.wheel)&&prefs.centerCue){
+  cueUntil=t+330
+  sound.pulse(830,.065,.16,0,510,'triangle')
+ }
+ kick=Math.max(kick*Math.exp(-dt*13),Math.min(.038,car.contactSpeed*.006))
  meters+=Math.abs(car.v)*dt
  let event=coach.step(car,traffic,dt,signal)
  if(event){issues++;$('notice').textContent=event+' · 已记录';warningEnd=t+2400}
  $('notice').hidden=t>=warningEnd
- if(car.hit&&t>impact){msg('车身接触障碍物 · 刹停后反向退出');impact=t+1650}
+ if(car.hit&&t>impact){msg(car.contactSide+(car.scrape?' · 剐蹭减速':' · 碰撞，请停车观察'));impact=t+1650}
  }
  const driving=!paused&&!replay&&mission>=0
  const stage=nav.stage
@@ -462,7 +468,7 @@ function loop(t){
  rearTrim.visible=false
  paths.forEach(p=>p.strip.visible=true);guides.visible=guide;body.visible=false;r.setRenderTarget(null);cab.group.visible=true;cab.update(car,flash,t,nav)
  cam.fov=field(magnification(prefs.fov),cam.aspect)
- cam.position.set(.30,1.19+prefs.seat/100,-1.18);cam.rotation.set(-prefs.pitch*pi/180*Math.min(1,100/magnification(prefs.fov))+tilt+clamp(car.accel*.002,-.015,.012)*prefs.shake/100,head+(1-Math.min(1,Math.abs(head)))*prefs.offset*pi/180,car.lateral*.002*prefs.shake/100,'YXZ')
+ cam.position.set(.30,1.19+prefs.seat/100,-1.18);cam.rotation.set(-prefs.pitch*pi/180*Math.min(1,100/magnification(prefs.fov))+tilt+(clamp(car.accel*.002,-.015,.012)+(replay?0:kick))*prefs.shake/100,head+(1-Math.min(1,Math.abs(head)))*prefs.offset*pi/180,car.lateral*.002*prefs.shake/100,'YXZ')
  }else{
  body.visible=true;updateCar(body,car,flash,lights)
  cam.fov=mode===1?54:62
@@ -482,6 +488,7 @@ function loop(t){
  r.autoClear=false;r.render(overlay,ortho);r.autoClear=true
  }}
  dirty=false;frame++
+ $('hand').classList.toggle('centered',t<cueUntil&&!replay)
  $('speed').textContent=Math.round(car.kmh);$('disc').style.transform='rotate('+car.wheel+'rad)';$('angle').textContent=Math.round(car.wheel*180/pi)+'°'
  for(let b of $('gears').children)b.classList.toggle('selected',b.textContent===car.gear)
  for(let id of ['left','right','both']){

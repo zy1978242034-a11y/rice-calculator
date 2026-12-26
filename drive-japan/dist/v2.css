@@ -102,3 +102,8 @@
 #control #camera .row{flex-wrap:wrap}
 #control #camera .row button{padding:0 7px}
 @media(max-width:690px){#control #density .row button{padding:0 3px;font-size:11px}}
+#gripZone{position:fixed;right:0;bottom:0;width:35vw;height:55vh;pointer-events:auto;touch-action:none}
+#hand.centered #disc{filter:drop-shadow(0 0 6px #74ffdf)}
+#hand.centered #disc path:last-child{stroke:white;stroke-width:10}
+#hand.centered #angle{background:#96ffe2;color:#092622;border-radius:50%}
+#control #steering .row{flex-wrap:wrap}

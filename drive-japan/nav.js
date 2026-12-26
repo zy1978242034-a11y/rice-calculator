@@ -8,7 +8,7 @@ function connect(...points){
   roads.push([a,b])
   for(const [from,to] of [[a,b],[b,a]]){
    const len=Math.hypot(to.x-from.x,to.z-from.z),dx=(to.x-from.x)/len,dz=(to.z-from.z)/len
-   const edge={from,to,dx,dz,len,x:from.x+1.58*dz,z:from.z-1.58*dx}
+   const edge={from,to,dx,dz,len,x:from.x+1.675*dz,z:from.z-1.675*dx}
    links.push(edge);from.exits.push(edge)
   }
  }
@@ -123,7 +123,7 @@ export class Navigation {
   c.fillStyle='#31a799';c.fillRect(-9,-26,18,5)
   c.lineCap='round';c.lineJoin='round'
   c.beginPath();for(let [a,b] of roads)line(c,a,b)
-  c.strokeStyle='#64788a';c.lineWidth=7;c.stroke()
+  c.strokeStyle='#64788a';c.lineWidth=7.5;c.stroke()
   c.strokeStyle='#a8c0ca';c.lineWidth=.22;c.setLineDash([1.25,1.25]);c.stroke();c.setLineDash([])
   c.strokeStyle='#91a9b5';c.lineWidth=.18;c.beginPath()
   for(let i=0;i<12;i++)for(let s of [-1,1]){c.moveTo(s*4,-12+i*2.65);c.lineTo(s*9,-12+i*2.65)}
@@ -137,7 +137,7 @@ export class Navigation {
    for(let i=0;i<visible.length;i++){
     const a=visible[i],b=visible[i+1]
     if(!b||!turn(a,b)){const h=at(a,a.len);c.lineTo(h.x,h.z);continue}
-    const corner=at(a,a.len+1.58*turn(a,b)),to=at(b,5.6)
+    const corner=at(a,a.len+1.675*turn(a,b)),to=at(b,5.6)
     if(i||a.len-this.progress>5.6){const h=at(a,a.len-5.6);c.lineTo(h.x,h.z)}
     c.quadraticCurveTo(corner.x,corner.z,to.x,to.z)
    }

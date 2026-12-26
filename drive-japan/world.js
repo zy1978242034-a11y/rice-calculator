@@ -125,9 +125,9 @@ export function createWorld(scene,obstacles){
    }
    if(n>2)local(w*.26,t+.59,0,w*.25,1.16,d*.41,'#b6b6aa')
  }
- island(-18.1,-5.45,16.6,12.2,true);island(-18.1,14.5,16.6,23.8,true);
- island(18.1,0,16.6,52.8,true);island(-18.1,-23.3,16.6,6.2);
- island(0,-23.3,19.6,6.2);island(-6.65,23,6.3,6.8);island(6.65,23,6.3,6.8);
+ island(-18.1,-5.45,16.3,12.2,true);island(-18.1,14.5,16.3,23.5,true);
+ island(18.1,0,16.3,52.5,true);island(-18.1,-23.3,16.3,5.9);
+ island(0,-23.3,19.6,5.9);island(-6.65,23,6.3,6.5);island(6.65,23,6.3,6.5);
  for(let i=0;i<5;i++){house(18.8,i*10-20,-q,7.6,8,i===1?4:2);tree(11.8,i*10-20,.8+rand()*.35)}
  for(let z of [-6,9,20]){house(-19,z,q,8,8);tree(-11.5,z-2,.95)}
  for(let z of [-21,-15,-9,-3,3,9,15,21]){
@@ -185,20 +185,20 @@ export function createWorld(scene,obstacles){
    plane(s*9.24,2.575,.1,29.25)
  }
  // connected street network
- island(62.5,15,58,23,true);island(62.5,-15,58,23,true);
+ island(62.5,15,57.5,22.5,true);island(62.5,-15,57.5,22.5,true);
  for(let x=40;x<90;x+=10){
   for(const z of [-21,-9,9,21])house(x,z,z%30===9||z===-21?Math.PI:0,7.7,6,rand()<.2?3:2);
   tree(x,5,1.18);tree(x,-5,.93)
  }
  // Outer perimeter.
- for(let z of [-34.9,34.9]){
+ for(let z of [-35.15,35.15]){
    curb(32.5,z,136,2.8);
    for(let x=-31;x<=97;x+=10){
      house(x,Math.sign(z)*41,z>0?Math.PI:0,8.8,7,rand()<.23?5:2);
      tree(x+4,z,1+rand()*.34)
    }
  }
- for(let x of [-34.9,99.9]){
+ for(let x of [-35.15,100.15]){
    curb(x,0,2.8,67);
    for(let z=-29;z<34;z+=10){house(x+(x>0?6:-6),z,x>0?-q:q,8,7,2);tree(x,z,1)}
  }
@@ -207,7 +207,7 @@ export function createWorld(scene,obstacles){
    for(let i of [-1,1]){
      for(let z=-25;z<26;z++){
        if((x===30&&Math.abs(z)<4)||(x===95&&i===-1&&Math.abs(z)<4)||(x===-30&&i===1&&Math.abs(z+16)<5))continue;
-       plane(x+i*3.08,z,.125,1)
+       plane(x+i*3.35,z,.125,1)
      }
    }
  }
@@ -215,17 +215,17 @@ export function createWorld(scene,obstacles){
    for(let x=z===0?36:-24;x<90;x+=8)if(Math.abs(x-30)>4 && !(z===-30 && (Math.abs(x-2)<3.5||Math.abs(x-59)<3.5)) || (z===30 && (Math.abs(x-12)<3.5||Math.abs(x-68)<3.5)))plane(x,z,4,.13);
    for(let i of [-1,1])for(let x=z===0?35:-25;x<91;x++){
      if(Math.abs(x-30)<5||(z===30&&i===-1&&Math.abs(x)<4))continue;
-     plane(x,z+3.08*i,1,.125)
+     plane(x,z+3.35*i,1,.125)
    }
  }
  function stop(x,z,yaw){
    let s=Math.sin(yaw),c=Math.cos(yaw);
-   plane(x,z,3.18,.36,undefined,yaw);
+   plane(x,z,3.35,.36,undefined,yaw);
    label(x+s*3,.022,z+c*3,1,3.7,yaw,'止まれ',null,'#faf6e9',true)
    let X=x-c*2.12,Z=z+s*2.12;
    post(X,Z,2.53);wall(X,Z,.1,.1);label(X,2.45,Z,.86,.75,yaw,'止まれ',null)
  }
- stop(28.36,-25.75,0);stop(31.64,25.75,Math.PI);stop(34.3,1.67,q);stop(90.7,-1.67,-q);
+ stop(28.325,-25.75,0);stop(31.675,25.75,Math.PI);stop(34.3,1.675,q);stop(90.7,-1.675,-q);
  for(let [x,z] of [[12,30],[68,30],[2,-30],[59,-30]]){
    for(let i=-4;i<=4;i++)plane(x,z+i*.7,2.65,.39);
  }
@@ -257,5 +257,5 @@ export function createWorld(scene,obstacles){
   shape(foliage,30+138*Math.sin(r),-6,116*Math.cos(r),40,18+rand()*27,43,pick(['#728c83','#7c9d90','#6c9089']))
  }
  finish(lit,T.MeshLambertMaterial);finish(unlit,T.MeshBasicMaterial);
- return [{name:'商店停车场',x:0,z:0,yaw:0},{name:'车位驶出',x:7.925,z:2.575,yaw:q},{name:'住宅街',x:-31.75,z:13,yaw:0},{name:'环路练习',x:5,z:28.3,yaw:-q}];
+ return [{name:'商店停车场',x:0,z:0,yaw:0},{name:'车位驶出',x:7.925,z:2.575,yaw:q},{name:'住宅街',x:-31.675,z:13,yaw:0},{name:'环路练习',x:5,z:28.325,yaw:-q}];
 }

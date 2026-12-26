@@ -23,3 +23,27 @@ export function releaseWheel(turn,cancelled=false){
 export function pedal(value,sensitivity){
  return Math.max(0,Math.min(1,value))**(100/sensitivity)
 }
+
+// On the visible rim keep its pivot. Else grip the top of an invisible wheel.
+export function grip(x,y,rect){
+ const w=rect.width,cx=rect.left+w/2,cy=rect.top+rect.height/2
+ const radius=Math.hypot(x-cx,y-cy)/w
+ const rim=radius>=.22&&radius<=.52
+ return {cx:rim?cx:x,cy:rim?cy:y+.38*w,w,center:radius<.17,a:rim?Math.atan2(y-cy,x-cx):-Math.PI/2}
+}
+export function rotateGrip(g,x,y,value,gain){
+ const dx=x-g.cx,dy=y-g.cy
+ if(Math.hypot(dx,dy)<.19*g.w){g.a=null;return value}
+ const angle=Math.atan2(dy,dx)
+ const next=g.a===null?value:spin(value,g.a,angle,gain)
+ g.a=angle
+ return next
+}
+export function centerSignal(){
+ let armed=0
+ return wheel=>{
+  if(armed&&wheel*armed<=0){armed=0;return true}
+  if(Math.abs(wheel)>.105)armed=Math.sign(wheel)
+  return false
+ }
+}

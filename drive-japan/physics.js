@@ -51,7 +51,7 @@ export class Car {
 
   reset(x = 0, z = 0, yaw = 0) {
     Object.assign(this, { x, z, yaw, v: 0, gear: 'P', park: false, brake: 0,
-      wheel: 0, delta: 0, accel: 0, hit: false, travel: 0, curvature: 0,
+      wheel: 0, delta: 0, accel: 0, hit: false, contactSpeed:0, scrape:false, travel: 0, curvature: 0,
       lateral: 0, _pressure: 0, _motor: 0 });
   }
 
@@ -77,7 +77,7 @@ export class Car {
   // repeatability. Pausing/resuming the app is managed by the caller.
   step(dt, input = {}, obstacles = []) {
     if (!(dt > 0 && Number.isFinite(dt))) return;
-    this.hit = false;
+    this.hit = false; this.contactSpeed=0; this.scrape=false;
     this.brake = unit(input.brake);
     const n = Math.ceil(dt * 120);
     for (let i = 0; i < n; ++i) this._tick(dt / n, input, obstacles);
@@ -123,7 +123,8 @@ export class Car {
     this.lateral = this.curvature * vv;
     if (ds && !this._move(ds, this.curvature, obs)) {
       this.hit = true;
-      this.v = this.accel = this.lateral = this._motor = 0;
+      this.v = this._slid ? v1 * Math.exp(-2.6*h) : 0;
+      this.accel = this.lateral = this._motor = 0;
     } else {
       this.v = v1;
     }
@@ -142,14 +143,15 @@ export class Car {
         near.push(o, Math.max(1e-9, penetration(p, o) + 1e-10));
       }
     }
-    let fraction = 1;
+    let fraction = 1, obstacle;
+    this._slid=false;
     if (near.length) {
       // Sample swept motion (including the outer front corner) at <= 2 cm.
       // Bisect first contact instead of bouncing or teleporting on impact.
       const blocked = f => {
         arc(p, this, k, ds * f);
         for (let i = 0; i < near.length; i += 2) {
-          if (penetration(p, near[i]) > near[i + 1]) return true;
+          if (penetration(p, near[i]) > near[i + 1]) {obstacle=near[i];return true;}
         }
         return false;
       };
@@ -170,6 +172,38 @@ export class Car {
     this.z = p.z;
     this.yaw = p.yaw;
     this.travel += ds * fraction;
+    if(fraction<1){
+      const o=obstacle, a=o.yaw||0, u=Math.sin(a),v=Math.cos(a)
+      const dx=o.x-p.cx,dz=o.z-p.cz
+      // Closest point on the contacted box, in vehicle coordinates.
+      const tx=clamp(dx*v-dz*u,-o.w/2,o.w/2),tz=clamp(dx*u+dz*v,-o.d/2,o.d/2)
+      const x=dx-v*tx-u*tz,z=dz+u*tx-v*tz
+      const across=x*p.cs-z*p.sn, forward=-x*p.sn-z*p.cs
+      const side=Math.abs(across)<.34?'':across>0?'右':'左'
+      const contactEnd=Math.abs(forward)>=1.65 || (Math.max(o.w,o.d)>4 && Math.abs(forward)>.05)
+      const label=contactEnd?side+(forward>0?'前':'后')+(side?'角':'部'):(side||'车')+'侧'
+      const speed=Math.abs(this.v)
+      if(speed>=this.contactSpeed){this.contactSpeed=speed;this.contactSide=label}
+      // Resolve a glancing contact along a static face. Keep swept checks for
+      // the projected displacement too, including at inside corners.
+      const len=Math.hypot(x,z),nx=x/len,nz=z/len
+      const dot=-p.sn*nx-p.cs*nz
+      if(!o.kind && len>.8 && Math.abs(dot)<.53 && Math.max(o.w,o.d)>2){
+        const rest=ds*(1-fraction)*.88
+        const sx=(-p.sn-dot*nx)*rest,sz=(-p.cs-dot*nz)*rest
+        const count=Math.max(1,Math.ceil(Math.abs(rest)/.018))
+        for(let j=1;j<=count;j++){
+          p.cx+=sx/count;p.cz+=sz/count
+          let clear=true
+          for(let i=0;i<near.length;i+=2)if(penetration(p,near[i])>near[i+1]+1e-9){clear=false;break}
+          if(!clear)break
+          this.x+=sx/count;this.z+=sz/count
+          this.travel+=rest*(1-dot*dot)/count
+          this._slid=true
+        }
+      }
+      if(speed>=this.contactSpeed)this.scrape=this._slid
+    }
     return fraction === 1;
   }
 }

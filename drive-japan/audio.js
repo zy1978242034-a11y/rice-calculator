@@ -66,6 +66,8 @@ export class CarAudio{
   }
   if(car.gear==='R'&&p.reverse){if(t>=this.next){this.pulse(886,.32,.16);this.next=t+.96}}
   else this.next=0
-  if(car.hit&&t-this.lastHit>1.2){this.lastHit=t;this.pulse(175,.32,.45,0,39,'triangle');this.pulse(670,.076,.13,0,120,'sawtooth')}
+  if(car.hit&&t-this.lastHit>1.2){this.lastHit=t;const strength=Math.min(1,.14+car.contactSpeed*.15)
+   if(car.scrape)this.pulse(285,.19,.09*strength,0,96,'sawtooth')
+   else{this.pulse(175,.32,.45*strength,0,39,'triangle');this.pulse(670,.076,.13*strength,0,120,'sawtooth')}}
  }
 }

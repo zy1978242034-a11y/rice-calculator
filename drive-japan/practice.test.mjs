@@ -98,3 +98,29 @@ test('spin ignores hub crossings and keeps small rim moves proportional',()=>{
  assert.equal(spin(.7,0,Math.PI,1),.7)
  assert.ok(Math.abs(spin(0,0,.1,.45)-.0315)<1e-8)
 })
+
+import {grip,rotateGrip,centerSignal} from './steer.js'
+test('floating grip and rim turn symmetrically with no initial jump',()=>{
+ const rect={left:700,top:230,width:160,height:160}
+ for(const [x,y] of [[640,210],[780,310],[780,241],[906,286]]){
+  for(const sign of [-1,1]){
+   const g=grip(x,y,rect)
+   assert.equal(rotateGrip(g,x,y,.5,1),.5)
+   const a=g.a+sign*.4,r=Math.hypot(x-g.cx,y-g.cy)
+   assert.ok(Math.abs(rotateGrip(g,g.cx+r*Math.cos(a),g.cy+r*Math.sin(a),.5,1)-(.5+sign*.28))<1e-8)
+  }
+ }
+})
+test('neutral cue fires once at actual zero and ignores full turns and jitter',()=>{
+ const sense=centerSignal()
+ assert.deepEqual([0,7,2*Math.PI,.1,0,-.01,.01,0,-.3,.2].map(sense),[false,false,false,false,true,false,false,false,false,true])
+})
+test('glancing static contact slows and slides without crossing wall',()=>{
+ const c=new Car();c.reset(0,0,-.15);c.gear='D';c.v=4
+ const wall=[{x:1.5,z:-3,w:.2,d:16}]
+ c.step(.2,{},wall)
+ assert.ok(c.scrape&&c.hit&&c.contactSide==='右前角')
+ const {v,z}=c
+ c.step(.2,{},wall)
+ assert.ok(c.z<z&&c.v>0&&c.v<v&&c.x<.067)
+})

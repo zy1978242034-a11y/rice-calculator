@@ -6,7 +6,7 @@ import {makeCar} from './model.js'
 const pi=Math.PI,Q=pi/2,cos=Math.cos,sin=Math.sin
 const wrap=(s,l)=>(s%l+l)%l
 function lane(outer){
- const r=outer?5.5:3.1,x0=outer?-31.75:-28.25,x1=outer?96.75:93.25,z1=-x0,z0=-z1
+ const r=outer?5.5:3.1,x0=outer?-31.675:-28.325,x1=outer?96.675:93.325,z1=-x0,z0=-z1
  const w=x1-x0-2*r,h=z1-z0-2*r,b=r*Q,L=2*w+2*h+4*b
  const position=(s)=>{
    let d=wrap(outer?s:-s,L),x,z,yaw,curve=0
@@ -175,7 +175,7 @@ export class Traffic{
    b.active=!!p.cross&&p.wait<=0
    b.yaw=(p.vertical?pi: -Q)+(p.direction<0?pi:0)
    const swing=p.moving?sin(p.phase):0
-   const height=p.cross?Math.min(.157,Math.max(0,(Math.abs(b.z-(p.lo+p.hi)/2)-3.38)*.63)):Math.abs(p.fixed)>35?.14:0
+   const height=p.cross?Math.min(.157,Math.max(0,(Math.abs(b.z-(p.lo+p.hi)/2)-3.65)*.63)):Math.abs(p.fixed)>35?.14:0
    p.obj.position.set(b.x,height+.025*Math.abs(swing),b.z);p.obj.rotation.y=b.yaw
    for(const {L,A,s} of p.limbs){L.rotation.x=.395*s*swing;A.rotation.x=-.345*s*swing}
  }
@@ -192,7 +192,7 @@ export class Traffic{
          if(Math.abs(a.box.x-candidate.x)>18||Math.abs(a.box.z-candidate.z)>9)continue
          if(overlaps(candidate,a.box)){p.moving=false;break}
          // Before stepping off the kerb look for approaching through traffic.
-         if(p.cross&&Math.abs(p.pos-(p.lo+p.hi)/2)>3.48&&Math.abs(p.pos-(p.lo+p.hi)/2)<4.15){
+         if(p.cross&&Math.abs(p.pos-(p.lo+p.hi)/2)>3.65&&Math.abs(p.pos-(p.lo+p.hi)/2)<4.15){
            const approach=(a.box.x-p.fixed)*sin(a.box.yaw)
            if(approach>=-2&&approach<2.85+1.6*Math.abs(a.v)&&Math.abs(a.box.z-(p.lo+p.hi)/2)<3.6&&Math.abs(a.v)>.4){p.moving=false;break}
          }

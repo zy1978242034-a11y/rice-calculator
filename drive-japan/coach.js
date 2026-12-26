@@ -1,5 +1,5 @@
 // Training heuristics, not legal findings. Front bumper in local coordinates of stop lines.
-const stops=[[28.36,-25.75,0],[31.64,25.75,Math.PI],[34.3,1.67,Math.PI/2],[90.7,-1.67,-Math.PI/2]]
+const stops=[[28.325,-25.75,0],[31.675,25.75,Math.PI],[34.3,1.675,Math.PI/2],[90.7,-1.675,-Math.PI/2]]
 const tips={
  '停车线前未停稳':'提前收油，让前保险杠停在线前。确认横向来车，再缓慢前移。',
  '横道行人冲突':'接近横道先减速，留出停车距离。等横穿路线安全后再走。',
