@@ -40,3 +40,44 @@ test('14 moving vehicles, 18 pedestrians and four active crossings',()=>{
  traffic.restore(begin);assert.deepEqual(traffic.snapshot(),begin)
  }
 })
+
+import {steeringMode} from './preferences.js'
+test('rotation is the default only until an explicit post-migration choice',()=>{
+ assert.equal(steeringMode({}),true)
+ assert.equal(steeringMode({spin:false}),true)
+ assert.equal(steeringMode({spin:false,steeringVersion:1}),false)
+ assert.equal(steeringMode({spin:true,steeringVersion:1}),true)
+})
+test('each itinerary advances in order, skipping neither checkpoints nor the parking requirement',()=>{
+ for(const [s,d,name,,via] of routes){
+  const n=new Navigation(),[x,z,yaw]=start[s]
+  n.select(d,via)
+  n.step({x,z,yaw})
+  const path=n.guidance
+  assert.equal(new Set([...via,d]).size,4)
+  assert.ok(n.remaining>=450 && n.remaining<=550,name)
+  assert.ok(path.filter((e,i)=>i&&path[i-1].dx!==e.dx).length>=7)
+  const seen=[]
+  for(const [i,e] of path.entries()){
+   if(i)assert.notEqual(e.to,path[i-1].from)
+   for(let k=i?0:n.progress;k<=e.len;k+=.5){
+    const car={x:e.x+e.dx*(k-1.24),z:e.z+e.dz*(k-1.24),yaw:Math.atan2(-e.dx,-e.dz),gear:'D',kmh:18}
+    const stage=n.stage
+    n.step(car,.1,true)
+    if(stage!==n.stage)seen.push(via[stage])
+    if(!n.final)assert.equal(n.arrived,false)
+    if(n.arrived)assert.equal(reached(car,n.destinations[d]),d!==5)
+   }
+  }
+  assert.deepEqual(seen,via)
+  assert.ok(n.final&&n.arrived&&n.remaining===0,name)
+  n.select(d,via)
+  n.step({...n.destinations[d],yaw:0},.1,true)
+  assert.equal(n.stage,0)
+  assert.ok(!n.arrived)
+  n.step({...n.destinations[via[0]],yaw:0},0,false)
+  assert.equal(n.stage,0)
+  n.select(-1)
+  assert.equal(n.index,-1)
+ }
+})

@@ -1,3 +1,4 @@
+import {steeringMode} from './preferences.js'
 import {moveView,viewAngles} from './view.js'
 import {mirrors} from './mirrors.js'
 import {routes,reached,tapSignal} from './mission.js'
@@ -98,12 +99,13 @@ const display=viewport($('view'),r,cam,(w,h,rotate)=>{
 function size(){display.invalidate();dirty=true}
 const traffic=new Traffic(scene),coach=new Coach(),nav=new Navigation()
 nav.select(0)
-const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:45,seat:0,pitch:12,fov:field(65),spin:false,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
+const defaults={yawView:0,pitchView:0,wideVersion:1,offset:8,gain:45,seat:0,pitch:12,fov:field(65),steeringVersion:1,spin:true,auto:true,dead:4,returnRate:80,throttle:78,stop:95,look:85,shake:65,quality:1,north:false,sound:true,volume:65,engine:72,road:46,cues:65,reverse:true}
 let prefs={...defaults}
 try{
  const saved=JSON.parse(localStorage.getItem('jp3'))
  const old=saved||JSON.parse(localStorage.getItem('drive2'))||{}
  for(const k in defaults)if(typeof old[k]===typeof defaults[k])prefs[k]=old[k]
+ prefs.spin=steeringMode(old)
  if(!old.wideVersion){prefs.fov=defaults.fov;prefs.offset=defaults.offset}
  if(!saved)prefs.gain=45
 }catch{}
@@ -199,7 +201,7 @@ direction()
 $('north').onclick=()=>{prefs.north=!prefs.north;direction();settings();map()}
 function map(){
  nav.step(car,0);nav.draw($('map').getContext('2d'))
- $('info').textContent=nav.index<0?'选择目的地开始导航':nav.destinations[nav.index].name+' · '+Math.round(nav.remaining)+' m　'+nav.text
+ $('info').textContent=nav.index<0?'选择目的地开始导航':nav.label+' · 剩余 '+Math.round(nav.remaining)+' m　'+nav.text
  Array.from($('dest').children).forEach((b,i)=>b.classList.toggle('on',i-1===nav.index))
 }
 ;[{name:'自由驾驶'},...nav.destinations].forEach((d,i)=>{
@@ -240,7 +242,7 @@ function end(retry){
  if(!retry)apply(replay.restore)
  setMode(replay.mode);replay=null;$('review').hidden=true;$('ui').hidden=false
  if(retry){meters=issues=startedAt=0;coach.reset();car.hit=false;impact=0}
- nav.select(nav.index);pause(true);tab(retry?'control':'report')
+ nav.edge=null;pause(true);tab(retry?'control':'report')
  if(retry)msg('已恢复至所选时刻，继续驾驶即可重练',4000)
 }
 $('seek').oninput=()=>{replay.playing=false;let i=+$('seek').value;replay.clock=replay.e.frames[i].time;seek(i);$('play').textContent='播放'}
@@ -258,7 +260,7 @@ function pause(p){if(brief)return;if(liveLens)lensPreview(false);if(p&&replay){e
  paused=p;release();$('overlay').hidden=!p;last=0;dirty=true}
 function reset(i){
  warningEnd=0;
- zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);traffic.reset(car);coach.reset();nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
+ zoom="";spawn=i;let s=spawns[i];car.reset(s.x,s.z,s.yaw);traffic.reset(car);coach.reset();if(mission<0)nav.select(nav.index);nav.step(car,0);$('notice').hidden=true;signal='';impact=0;pause(false);$('location').textContent=s.name
  Array.from($('spawns').children).forEach((b,j)=>b.classList.toggle('on',i===j))
  msg('按住刹车，点 D 前进或 R 倒车',6500)
 }
@@ -273,16 +275,16 @@ function showBrief(done=false){
  const [start,dest,name,notes]=routes[mission]
  $('tasknum').textContent=(done?'任务完成':'本次驾驶任务')+'　'+String(mission+1).padStart(2,'0')+' / '+routes.length
  $('taskname').textContent=name
- $('trip').textContent=spawns[start].name+'　→　'+nav.destinations[dest].name
+ $('trip').textContent=spawns[start].name+'　→　'+nav.destinations[dest].name+(done?'':'　·　约 '+Math.round(nav.remaining)+' m / 2 分钟')
  $('details').textContent=done?'行驶 '+Math.round(meters)+' m　·　用时 '+Math.round(coach.time-startedAt)+' 秒　·　训练事件 '+issues+' 次':notes
- $('goal').textContent=done?'下一任务　'+routes[(mission+1)%routes.length][2]:dest===5?'完成条件　目标 3.7 米内停稳并挂 P 挡':'完成条件　沿导航经过终点标记'
+ $('goal').textContent=done?'下一任务　'+routes[(mission+1)%routes.length][2]:dest===5?'通过 3 个途经点，距终点 3.7 米内停稳并挂 P 挡':'依次通过 3 个途经点和终点，无需在途经点停车'
  $('startTrip').textContent=done?'下一任务 →':'开始驾驶 →'
  $('again').textContent=done?'重练本次':'换个任务'
  $('free').textContent=done?'继续自由驾驶':'自由驾驶'
 }
 function loadTrip(i){
  mission=i;closeBrief();setMode(0)
- nav.select(routes[i][1]);reset(routes[i][0])
+ nav.select(routes[i][1],routes[i][4]);reset(routes[i][0])
  startedAt=coach.time;meters=issues=0
  showBrief()
 }
@@ -397,10 +399,13 @@ function loop(t){
  $('notice').hidden=t>=warningEnd
  if(car.hit&&t>impact){msg('车身接触障碍物 · 刹停后反向退出');impact=t+1650}
  }
- nav.step(car,dt)
- if(!paused&&!replay&&mission>=0){
- if(reached(car,nav.destinations[routes[mission][1]]))showBrief(true)
- else if(nav.arrived&&routes[mission][1]===5)nav.text='请在目标附近停稳并挂 P'
+ const driving=!paused&&!replay&&mission>=0
+ const stage=nav.stage
+ nav.step(car,dt,driving)
+ if(driving){
+ if(stage!==nav.stage)msg('已通过 '+nav.stage+'/3　下一站 · '+nav.destinations[nav.index].name,1600)
+ if(nav.final&&reached(car,nav.destinations[nav.index]))showBrief(true)
+ else if(nav.final&&nav.arrived&&nav.index===5)nav.text='请在目标附近停稳并挂 P'
  }
  $('route').textContent=nav.index===-1?'⌖ 选择目的地':nav.text
  $('gear').textContent=car.gear

@@ -52,17 +52,27 @@ export class Navigation {
   this.destinations=stops.map(({x,z},i)=>({name:names[i],x,z}))
   this.pos={x:0,z:0,yaw:0};this.select(-1)
  }
- select(index){
+ get final(){return this.stage===this.itinerary.length-1}
+ get label(){return (this.itinerary.length>1?(this.stage+1)+'/'+this.itinerary.length+' ':'')+names[this.index]}
+ select(index,via=[]){
+  this.itinerary=[...via,index]
+  this.stage=0
+  this.target(this.itinerary[0])
+ }
+ target(index){
   this.index=stops[index]?index:-1
   this.path=[];this.edge=null;this.arrived=false;this.remaining=0;this.recalc=0
   this.text=this.index<0?'自由驾驶':'正在规划'
  }
- step(car,dt=0){
+ step(car,dt=0,advance=false){
   const {yaw}=car,dx=-Math.sin(yaw),dz=-Math.cos(yaw)
   const p=this.pos={x:car.x+1.24*dx,z:car.z+1.24*dz,yaw}
   if(this.index<0)return
+  if(!this.final&&advance&&Math.hypot(stops[this.index].x-p.x,stops[this.index].z-p.z)<3.7){
+   this.target(this.itinerary[++this.stage])
+  }
   const goal=stops[this.index],distance=Math.hypot(goal.x-p.x,goal.z-p.z)
-  if(distance<3.7||this.arrived&&distance<9){
+  if(this.final&&(distance<3.7||this.arrived&&distance<9)){
     this.text='已到达 · '+names[this.index];this.arrived=true;this.remaining=0;this.path=[];this.edge=null;return
   }
   this.arrived=false
@@ -82,15 +92,22 @@ export class Navigation {
   if(candidate!==this.edge){
    if(this.edge&&candidate!==this.path[1]&&!inBay)this.recalc=1.7
    this.path=plan(candidate,goal);this.edge=candidate
+   // Continue from the inbound link so a checkpoint cannot introduce a U-turn.
+   this.guidance=this.path.slice()
+   for(const next of this.itinerary.slice(this.stage+1)){
+    const onward=plan(this.guidance.at(-1),stops[next])
+    this.guidance.push(...onward.slice(1))
+   }
+   this.total=this.guidance.reduce((sum,e)=>sum+e.len,0)
   }
   const {t,error}=match(p,candidate)
   this.progress=Math.max(0,Math.min(candidate.len,t))
-  this.remaining=Math.max(0,this.path.reduce((a,e)=>a+e.len,0)-this.progress)
+  this.remaining=Math.max(0,this.total-this.progress)
   let ahead=candidate.len-this.progress,action='到达',symbol='⚑'
-  for(let i=1;i<this.path.length;i++){
-   const d=turn(this.path[i-1],this.path[i])
+  for(let i=1;i<this.guidance.length;i++){
+   const d=turn(this.guidance[i-1],this.guidance[i])
    if(d){symbol=d>0?'↱':'↰';action=d>0?'右转':'左转';break}
-   ahead+=this.path[i].len
+   ahead+=this.guidance[i].len
   }
   this.text=inBay?'驶出车位，进入通道':error>6?'请驶回道路':(this.recalc?'已改道 · ':'')+symbol+' '+Math.round(ahead)+' m '+action
  }
@@ -115,8 +132,10 @@ export class Navigation {
    c.beginPath();c.moveTo(p.x,p.z)
    let start=at(this.path[0],this.progress)
    if(Math.hypot(p.x-start.x,p.z-start.z)>3.5)c.lineTo(start.x,start.z)
-   for(let i=0;i<this.path.length;i++){
-    const a=this.path[i],b=this.path[i+1]
+   // Show the current leg and its exit, without drawing overlapping later laps.
+   const visible=this.guidance.slice(0,this.path.length+1)
+   for(let i=0;i<visible.length;i++){
+    const a=visible[i],b=visible[i+1]
     if(!b||!turn(a,b)){const h=at(a,a.len);c.lineTo(h.x,h.z);continue}
     const corner=at(a,a.len+1.58*turn(a,b)),to=at(b,5.6)
     if(i||a.len-this.progress>5.6){const h=at(a,a.len-5.6);c.lineTo(h.x,h.z)}
@@ -131,7 +150,7 @@ export class Navigation {
   c.restore();c.fillStyle='#071623eb';c.fillRect(0,0,512,52)
   c.textBaseline='middle';c.textAlign='left';c.font='bold 27px sans-serif';c.fillStyle='white';c.fillText(this.text,14,28,315)
   c.textAlign='right';c.fillStyle='#91f6ea';c.font='bold 23px sans-serif';c.fillText(goal?Math.round(this.remaining)+' m':'西条',493,27)
-  if(!this.north&&goal&&!this.arrived){c.fillStyle='#071623dd';c.fillRect(0,258,183,42);c.textAlign='left';c.fillStyle='#fff';c.fillText(names[this.index],14,280,156)}
+  if(!this.north&&goal&&!this.arrived){c.fillStyle='#071623dd';c.fillRect(0,258,216,42);c.textAlign='left';c.fillStyle='#fff';c.fillText(this.label,14,280,190)}
   c.restore()
  }
 }
