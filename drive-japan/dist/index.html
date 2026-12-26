@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Drive Japan · 運転練習</title>
+<meta name="theme-color" content="#111c29"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+body{margin:0;background:#162431;color:white;font:600 clamp(11px,2.8vh,15px) -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow:hidden}
+canvas,#ui,#overlay,#portrait{position:fixed;inset:0;width:100%;height:100%}
+#view{display:block;width:100%!important;height:100%!important;max-width:none;max-height:none}
+#ui{pointer-events:none;inset:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));width:auto;height:auto}
+button,.glass{border:1px solid #ffffff30;color:white;font:inherit;background:#0a141fe0;border-radius:13px;box-shadow:0 3px 10px #01112526;pointer-events:auto}
+button{cursor:pointer;padding:0 13px;min-height:clamp(35px,7.6vh,45px);display:flex;align-items:center;justify-content:center;gap:6px}
+button:active,.on{color:#101d26;background:#8cebd4}
+svg{width:1.34em;height:1.34em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;gap:6px;align-items:center}
+#status{padding:0 13px;height:clamp(38px,8vh,50px);font-size:13px;gap:10px}
+#speed{font:bold 24px Arial;font-variant-numeric:tabular-nums}
+small{font:500 11px Arial;color:#c8d5df}
+#location{border-left:1px solid #ffffff35;padding-left:10px;font-size:12px}
+#top{position:absolute;right:0;top:0}
+#gears{position:absolute;right:0;top:12%;display:grid;padding:4px;gap:1px;border-radius:18px}
+#gears button{height:min(8.6vh,55px);min-height:31px;width:min(10vh,58px);padding:0;border:0;background:none;font:bold clamp(16px,4.1vh,23px) Arial;color:#c8d1d9;box-shadow:none}
+#gears .selected{background:#83edd3;color:#102833}
+#pedals{position:absolute;left:0;bottom:0;display:flex;align-items:end;gap:10px}
+.pedal{height:min(30vh,205px);display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px;gap:8px;background:linear-gradient(to top,var(--color) var(--val,0%),#0b151fd6 var(--val,0%));border-radius:19px}
+.foot{border:3px solid #b6bdc3;box-shadow:inset 0 0 0 4px #29313a,0 2px 3px #0007;border-radius:10px;background:repeating-linear-gradient(0deg,#151d27,#151d27 4px,#394049 5px,#394049 7px)}
+#brake{--color:#db6046;height:min(27vh,185px)}
+#gas{--color:#218c7f}
+#gas .foot{width:min(10vh,72px);height:80%;background:repeating-linear-gradient(90deg,#151d27,#151d27 4px,#394049 5px,#394049 7px)}
+#brake .foot{width:min(19vh,138px);height:75%}
+#hand{position:absolute;bottom:0;right:1%;width:min(40vh,24vw,290px);aspect-ratio:1;pointer-events:auto;cursor:grab;filter:drop-shadow(0px 5px 6px #0006)}
+#hand svg{width:100%;height:100%}
+#angle{position:absolute;inset:32%;display:grid;place-items:center;font:600 clamp(11px,3vh,19px) Arial}
+#actions,#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:0;white-space:nowrap}
+#actions{gap:4px;background:#09121cdb;padding:4px;border-radius:16px}
+#actions button{background:none;box-shadow:none;border:0;padding:0 clamp(9px,1.5vw,19px);font-size:17px;color:#eef3fa}
+#actions button.on{color:#81f9cf;background:#277260aa}
+#actions #both{color:#ff8277}
+#hint{bottom:clamp(51px,11vh,67px);background:#101c29ea;padding:8px 15px;border-radius:20px;font-weight:500;letter-spacing:.25px;font-size:clamp(11px,2.6vh,14px);color:#edffff}
+#overlay,#portrait{display:grid;place-items:center;background:#06111dbf;backdrop-filter:blur(8px);z-index:3}
+[hidden],#portrait{display:none!important}
+.card{max-width:min(600px,90vw);background:#15232ff7;padding:20px;border-radius:22px;border:1px solid #fff2;max-height:95vh;overflow:auto;touch-action:pan-y}
+.card *{touch-action:pan-y}
+.card h2{margin:0;font-size:21px}.card p{font-weight:400;line-height:1.65;color:#d0dae6;margin:9px 0}
+.card .row{flex-wrap:wrap;margin:10px 0}.card button{font-size:13px}
+#resume{width:100%;margin-top:12px}#error{position:fixed;top:30%;left:15%;right:15%;background:#1b2537;padding:18px;border-radius:14px;z-index:7}
+@media(max-height:480px){#top button{padding:0 9px}#location{display:none}#actions button{padding:0 10px}#gears{top:13%}#gears button{height:8.5vh}#hint{bottom:48px}.card{padding:14px}}
+@media(orientation:portrait){#portrait{display:grid!important;text-align:center}#portrait svg{width:60px;height:60px;color:#89ecd2}}
+</style><link rel="stylesheet" href="v2.css"></head><body>
+<canvas id="view"></canvas>
+<div id="ui">
+<div class="row"><div class="glass row" id="status"><b id="gear">P</b><b id="speed">0</b><small>km/h</small><span id="location">西条</span></div><button id="lookL">↶ 左看</button><button id="centerView" aria-label="视角回正">回正</button><button id="lookR">右看 ↷</button></div>
+<div class="row" id="top"><button id="cam"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg><span id="mode">俯视</span></button><button id="restart"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button><button id="menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>设置</button></div>
+<div class="glass" id="gears"><button class="selected">P</button><button>R</button><button>N</button><button>D</button></div>
+<div id="pedals"><button id="brake" class="pedal">ブレーキ<div class="foot"></div></button><button id="gas" class="pedal">アクセル<div class="foot"></div></button></div>
+<div id="hand"><svg id="disc" viewBox="0 0 200 200"><defs><linearGradient id="ring" x2="0" y2="1"><stop stop-color="#48515e"/><stop offset=".48" stop-color="#141b25"/><stop offset="1" stop-color="#333d49"/></linearGradient></defs><circle cx="100" cy="100" r="87" stroke="#080d16" stroke-width="23"/><circle cx="100" cy="100" r="87" stroke="url(#ring)" stroke-width="19"/><path fill="#2e3843" stroke="#626c77" d="M11 90L80 81H120L189 90V106L126 119L110 187H90L74 119L11 106Z"/><circle cx="100" cy="100" r="36" fill="#141d29" stroke="#64717d"/><path stroke="#92ffdd" stroke-width="5" d="M100 5V20"/></svg><b id="angle">0°</b></div>
+<button id="route">导航</button><div id="notice" hidden></div><div id="hint">正在加载练习场…</div>
+<div id="actions" class="row glass"><button id="left" aria-label="左转向灯">⬅</button><button id="both" aria-label="双闪"><svg viewBox="0 0 24 24"><path d="M12 3 1 21H23Z M12 10v4m0 3v.1"/></svg></button><button id="right" aria-label="右转向灯">➡</button><button id="park">Ⓟ</button><button id="guide"><svg viewBox="0 0 24 24"><path d="M4 21Q3 10 13 3M14 21Q13 10 20 5M8 17h3m-2-5h3m0-4h2"/></svg></button></div>
+</div>
+<div id="brief" hidden><section><div id="tasknum"></div><h1 id="taskname"></h1>
+<div id="trip"></div><p id="details"></p><p id="goal"></p>
+<div class="row"><button id="free">自由驾驶</button><button id="again">换个任务</button><button id="startTrip" class="on">开始驾驶 →</button></div>
+</section></div>
+<div id="overlay" hidden><section class="card"><header><h2>Drive Japan　<small>04.4　/　路上練習</small></h2><button id="resume" class="on">继续驾驶　▶</button></header>
+<div id="tabs" class="row"><button data-id="navigation">目的地</button><button data-id="control">驾驶设置</button><button data-id="report">本次复盘 <span id="count">0</span></button><button data-id="help">操作说明</button></div>
+<section id="navigation"><canvas id="map" width="512" height="300"></canvas><div id="choice"><button id="taskList">开始驾驶任务</button><button id="north">地图 · 车头朝上</button><p id="info"></p><div id="dest" class="row"></div><p>更换练习起点会重置车辆</p><div id="spawns" class="row"></div></div></section>
+<section id="control" hidden>
+<div class="rail"><div id="options">
+<button data-page="steering">方向盘</button>
+<button data-page="pedal">踏板与车辆</button>
+<button data-page="camera">视角与画质</button>
+<button data-page="audio">声音</button></div><button id="default">还原全部设置</button></div>
+<div class="fields">
+<div id="steering"><div class="sliders"></div>
+<div class="row"><button id="style"></button><button id="hold"></button><button id="center">方向回正</button></div>
+<p id="sample"></p></div>
+<div id="pedal" hidden><div class="sliders"></div><div class="row"><button id="lights">近光灯</button></div><p>降低灵敏度可让轻踩更平缓。踩到底仍能达到最大力度。</p></div>
+<div id="camera" hidden><div class="sliders"></div><div class="row"><button id="preview" class="on">实时预览缩放</button><button id="standard">恢复 100%</button><button id="quality"></button></div></div>
+<div id="audio" hidden><div class="sliders"></div><div class="row"><button id="sound"></button><button id="reverse"></button><button id="listen">▶ 试听</button></div><p id="feedback">首次触摸启动音频，暂停驾驶时环境声会淡出。</p></div>
+</div>
+</section>
+<section id="report" hidden><p>训练记录按本次打开应用计算，最多保留最近 16 项。点选事件查看前后画面。判断来自模拟规则，仅供练习。</p><div id="events"></div></section>
+<section id="help" hidden><p>轻触底部左右箭头即可打灯，再按一次关闭。左下按住刹车，再点 D 或 R。踏板越靠上力度越大。右下方向盘左右滑动，低速时大幅滑动打满，点中心回正。也可以在驾驶设置切换为沿轮圈转动。</p>
+<p>滑动调整视角，松手固定。按住左看或右看可临时转头，松开恢复原视角。点「回正」恢复默认视线。点击倒车屏放大，再点收起。点导航选择目的地。Ⓟ 为驻车制动，曲线键显示前后角轨迹。</p>
+<p>电脑使用 WASD 或方向键，空格刹车，1–4 对应 PRND，V 换视角，Esc 暂停。单击刹车后 3 秒内可换挡。地图为虚构的平坦干燥练习场。</p></section></section>
+<div id="lensPanel" hidden>
+<div class="row"><strong>第一视角缩放</strong><output id="mag"></output><span style="flex:1"></span>
+<button data-scale="65">广角</button><button data-scale="100">标准</button><button data-scale="140">放大</button><button id="doneLens" class="on">完成</button></div>
+<label>缩小　<input type="range" min="60" max="180" id="zoomLive" aria-label="实时缩放">　放大</label>
+</div></div>
+<div id="review" hidden><p id="explain"></p><input type="range" id="seek" min="0" step="1"><div class="row"><button id="play">暂停</button><button id="rate">1×</button><button id="switch">切换视角</button><button id="retry">从此处重练</button><button id="leave">退出回放</button></div></div>
+<div id="portrait"><div><svg viewBox="0 0 48 48"><rect x="4" y="14" width="40" height="22" rx="4"/><path d="M37 21v8M14 9q12-10 21 0l-1-6m1 6h-6"/></svg><h2>请横屏驾驶</h2>关闭竖排方向锁定，再将手机横过来</div></div>
+<div id="error" hidden></div><script>window.onerror=function(m){let e=document.getElementById('error');e.hidden=false;e.textContent='启动异常 · '+m}</script><script src="app.js"></script></body></html>
